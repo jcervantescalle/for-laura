@@ -12,7 +12,7 @@ nav a{color:#fff;display:inline-block;padding:8px 7px}
 </style>
 </head>
 <body>
-<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a> <a href="cats.html">cat planet</a></nav>
+<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a> <a href="cats.html">cat planet</a> <a href="mars.html">Mars</a> <a href="neptune.html">Neptune</a> <a href="moon.html">moon</a></nav>
 <canvas id="c" role="img" aria-label="A moonlit meadow of flowers below mountains, with fireflies, butterflies and hummingbirds"></canvas>
 <script>
 // ============================================================
@@ -45,31 +45,85 @@ function thread(x, x0, y0, cx, cy, x1, y1, col, w, a = 1) {
 const moon = () => [W * .8, H * .13];
 const jupiter = () => [W * .2, H * .17, Math.max(22, Math.min(38, W / 20))];
 
+const mars = () => [W * .6, H * .185, Math.max(14, Math.min(24, W / 36))];
+const neptune = () => [W * .39, H * .135, Math.max(16, Math.min(28, W / 30))];
+function paintPlanets(x) {
+  for (const [[px, py, r], cols, spots] of [[mars(), ["#ffc9a0", "#d9582f", "#4a1408"], "#8a2c14"], [neptune(), ["#d6f0ff", "#3d7bf0", "#0a1a55"], "#bfe0ff"]]) {
+    const s = x.createRadialGradient(px - r * .4, py - r * .4, 1, px, py, r);
+    s.addColorStop(0, cols[0]); s.addColorStop(.45, cols[1]); s.addColorStop(1, cols[2]);
+    x.fillStyle = s; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+    for (let i = 0; i < 90; i++) { const a = R(TAU), d = Math.sqrt(R()) * r * .85; dot(x, px + Math.cos(a) * d, py + Math.sin(a) * d, R(2, .5), spots, .45); }
+  }
+}
+
 // ---------- jet fighter and its whoosh ----------
 let jetStart = -1, audio;
-function whoosh() {
+function whoosh() {                            // deep rumble, roar and crackle
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   audio = audio || new AC(); audio.resume();
-  const t = audio.currentTime, len = 3.2;
-  const buf = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const src = audio.createBufferSource(); src.buffer = buf;
-  const f = audio.createBiquadFilter(); f.type = "bandpass"; f.Q.value = .9;
-  f.frequency.setValueAtTime(250, t); f.frequency.exponentialRampToValueAtTime(2600, t + 1.5); f.frequency.exponentialRampToValueAtTime(160, t + len);
-  const v = audio.createGain();
-  v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.9, t + 1.5); v.gain.exponentialRampToValueAtTime(.001, t + len);
-  let out = src.connect(f).connect(v);
-  if (audio.createStereoPanner) {                // sound travels left to right
-    const pan = audio.createStereoPanner();
-    pan.pan.setValueAtTime(-1, t); pan.pan.linearRampToValueAtTime(1, t + len);
-    out = out.connect(pan);
+  const t = audio.currentTime, len = 5, rate = audio.sampleRate;
+  const master = audio.createDynamicsCompressor(); master.connect(audio.destination);
+  const noise = (brown) => {
+    const buf = audio.createBuffer(1, rate * len, rate), d = buf.getChannelData(0);
+    let last = 0, crack = 1;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      if (i % 700 === 0) crack = .35 + Math.pow(Math.random(), 3) * 1.6;
+      if (brown) { last = (last + .02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w * crack * .5;
+    }
+    const src = audio.createBufferSource(); src.buffer = buf; return src;
+  };
+  const layer = (src, type, from, peak, to, level) => {
+    const f = audio.createBiquadFilter(), v = audio.createGain();
+    f.type = type; f.Q.value = .6;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(peak, t + 1.6); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(level, t + 1.6); v.gain.exponentialRampToValueAtTime(.001, t + len);
+    src.connect(f).connect(v).connect(master); src.start(t); src.stop(t + len);
+  };
+  layer(noise(true), "lowpass", 90, 700, 70, 1.6);        // ground shaking rumble
+  layer(noise(true), "lowpass", 200, 1400, 120, .9);      // body of the roar
+  layer(noise(false), "bandpass", 300, 1100, 200, .45);   // crackle from the afterburner
+  for (const hz of [46, 63]) {
+    const o = audio.createOscillator(); o.type = "sawtooth";
+    o.frequency.setValueAtTime(hz * 1.25, t); o.frequency.linearRampToValueAtTime(hz * .7, t + len);
+    layer(o, "lowpass", 120, 320, 90, .35);
   }
-  out.connect(audio.destination); src.start(t);
 }
+
+// ---------- the trip to the moon, in characters ----------
+let trip = -1, tripTimer;
+function toTheMoon(now) {
+  if (trip < 0) return;
+  const k = (now - trip) / 2600;
+  if (k < 0) return;
+  const e = Math.min(1, k), [mx, my] = moon();
+  const cx = mx + (W / 2 - mx) * e, cy = my + (H / 2 - my) * e, r = 17 + e * e * Math.hypot(W, H) * .65;
+  g.fillStyle = `rgba(0,0,6,${Math.min(1, e * 1.6)})`; g.fillRect(0, 0, W, H);
+  g.font = "bold 14px Courier New, monospace"; g.textAlign = "center";
+  for (let i = 0; i < 150; i++) {                        // stars rushing past
+    const a = i * 2.39996, d = ((i * 37 % 101) / 101 + k * 1.4) % 1;
+    g.fillStyle = `rgba(255,255,255,${d})`;
+    g.fillText(d > .6 ? "*" : ".", W / 2 + Math.cos(a) * d * W * .75, H / 2 + Math.sin(a) * d * H * .75);
+  }
+  const step = Math.max(9, r / 26);
+  g.font = `bold ${step * 1.2}px Courier New, monospace`;
+  for (let y = Math.max(-r, -cy - step); y < Math.min(r, H - cy + step); y += step)
+    for (let x = Math.max(-r, -cx - step); x < Math.min(r, W - cx + step); x += step) {
+      const u = x / r, v = y / r, q = u * u + v * v;
+      if (q > 1) continue;
+      const pit = Math.sin(u * 11 + 2) * Math.sin(v * 9 + u * 4) > .55;
+      const light = Math.round((pit ? 165 : 250) - q * 70);
+      g.fillStyle = `rgb(${light},${light},${light - 12})`;
+      g.fillText(pit ? "o" : "@#%&8"[Math.abs(Math.round(u * 40 + v * 23)) % 5], cx + x, cy + y);
+    }
+  g.fillStyle = "#fff"; g.font = "italic 24px Georgia, serif"; g.shadowColor = "#000"; g.shadowBlur = 8;
+  g.fillText("flying to the moon...", W / 2, H * .88); g.shadowBlur = 0;
+}
+
 function jet(now) {
   if (jetStart < 0) return;
-  const k = (now - jetStart) / 3000;
+  const k = (now - jetStart) / 3600;
   if (k > 1.6) { jetStart = -1; return; }
   const size = Math.max(.55, Math.min(1.2, W / 800));
   const x = -120 + k * (W + 240), y = H * .25 - k * H * .1, tilt = Math.atan2(-H * .1, W + 240);
@@ -133,6 +187,7 @@ function paintBack() {
     x.fillStyle = mist; x.fillRect(0, H * (base - .03), W, H * .13);
   });
 
+  paintPlanets(x);
   const ground = x.createLinearGradient(0, H * .55, 0, H);
   ground.addColorStop(0, "#14202b"); ground.addColorStop(1, "#010302");
   x.fillStyle = ground; x.fillRect(0, H * .57, W, H);
@@ -284,11 +339,13 @@ function frame(now) {
   g.shadowColor = "#000"; g.shadowBlur = 8; g.fillStyle = "#ffe9f4";
   g.fillText(MESSAGE, W / 2, H - 40, W - 30);
   g.font = `${Math.min(16, W / 25)}px Georgia, serif`;
-  g.fillText("tap a flower, a butterfly, the moon or Jupiter", W / 2, H - 12);
+  g.fillText("tap a flower, a butterfly, the moon or a planet", W / 2, H - 12);
   g.shadowBlur = 0; g.globalAlpha = 1;
+  toTheMoon(now);
   requestAnimationFrame(frame);
 }
 
+addEventListener("pageshow", () => { clearTimeout(tripTimer); trip = jetStart = -1; });   // coming back
 let timer;
 addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() => { if (Math.abs(innerWidth - W) > 20) build(); else { H = innerHeight; build(); } }, 300); });
 // which page does a tap at (x, y) open?
@@ -296,6 +353,8 @@ function target(x, y) {
   const near = (p, r) => p && Math.hypot(p[0] - x, p[1] - y) < r;
   if (near(moon(), 34)) return "moon";
   if (near(jupiter(), jupiter()[2] + 10)) return "cats.html";
+  if (near(mars(), mars()[2] + 12)) return "mars.html";
+  if (near(neptune(), neptune()[2] + 12)) return "neptune.html";
   let i = butterflies.findIndex(b => near(b.at, 40));
   if (i >= 0) return PAGES[i % 3];
   i = birds.findIndex(b => near(b.at, 40));
@@ -303,7 +362,12 @@ function target(x, y) {
   for (let n = plants.length - 1; n >= 0; n--)      // front flowers first
     if (near(plants[n].head, Math.max(24, plants[n].h * .2))) return PAGES[n % 3];
 }
-cv.addEventListener("click", e => { const page = target(e.clientX, e.clientY); if (page === "moon") { jetStart = performance.now(); whoosh(); }
+cv.addEventListener("click", e => { const page = target(e.clientX, e.clientY); if (trip >= 0) return;
+  if (page === "moon") {
+    jetStart = performance.now(); whoosh();
+    trip = jetStart + 2200;                              // watch the jet, then fly up
+    tripTimer = setTimeout(() => location.href = "moon.html", 5100);
+  }
   else if (page) location.href = page; });
 cv.addEventListener("pointermove", e => cv.style.cursor = target(e.clientX, e.clientY) ? "pointer" : "default");
 build(); requestAnimationFrame(frame);

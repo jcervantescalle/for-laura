@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- I love you Laura -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neptune</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;background:#222a;border:1px solid #fff6;border-radius:20px;padding:10px 16px;font:15px Georgia,serif;text-decoration:none}
+</style>
+</head>
+<body>
+<a href="index.html">Back to the meadow</a>
+<canvas id="c" role="img" aria-label="Little blue people and their cats on Neptune"></canvas>
+<script src="planet.js"></script>
+<script>
+// I love you Laura
+// The whole landscape below is written with these letters:
+world({
+  title: "the little blue people of Neptune", say: "tap someone to hear their cat or them", voice: 40,
+  text: "I love you Laura  ",
+  paint(g, W, H) {
+    sky(g, W, H, [[0, "#020524"], [.4, "#0b2a78"], [.55, "#3f86e0"], [1, "#04143f"]]);
+    globe(g, W * .78, H * .23, H * .07, [[0, "#fff"], [.5, "#b9cbe6"], [1, "#26324f"]]);          // Triton
+    for (let i = 0; i < 26; i++) oval(g, R(W), H * R(.46, .2), W * R(.16, .04), R(5, 2), "rgba(220,240,255,.35)");
+    ridge(g, W, H, .52, .14, "#77b6f2"); ridge(g, W, H, .57, .08, "#3d78d6"); ridge(g, W, H, .65, .05, "#1d4aa8");
+    craters(g, W, H, .7, 45, "#12327c", "#74b4ee");
+    for (let i = 0; i < 26; i++) { const x = R(W), y = H * R(.66, .58), h = R(H * .09, 18);                    // ice crystals
+      poly(g, "#c9f4ff", [[x - h * .18, y], [x, y - h], [x + h * .05, y]]); poly(g, "#5fa8e8", [[x + h * .05, y], [x, y - h], [x + h * .2, y]]); }
+    for (const [x, y, r] of [[.1, .6, .07], [.47, .57, .05], [.9, .61, .08]]) {                  // igloo homes
+      globe(g, W * x, H * y, H * r, [[0, "#fff"], [.7, "#9fd0ff"], [1, "#2b5caa"]]);
+      g.fillStyle = "#1d4aa8"; g.fillRect(W * x - H * r, H * y, H * r * 2, H * r);
+      oval(g, W * x, H * y, H * r * .28, H * r * .45, "#ffd98a");
+    }
+  },
+  who: i => i % 2 ? paintCat(i) : paintBlue(),
+});
+</script>
+</body>
+</html>

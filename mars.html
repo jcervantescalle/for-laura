@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- I love you Laura -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mars base</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;background:#222a;border:1px solid #fff6;border-radius:20px;padding:10px 16px;font:15px Georgia,serif;text-decoration:none}
+</style>
+</head>
+<body>
+<a href="index.html">Back to the meadow</a>
+<canvas id="c" role="img" aria-label="Cats in space suits living in a base on Mars"></canvas>
+<script src="planet.js"></script>
+<script>
+world({
+  title: "the Martian cat base", say: "tap a space cat", voice: 90, rows: [.77, .94], size: .85,
+  paint(g, W, H) {
+    sky(g, W, H, [[0, "#1c0b14"], [.3, "#7a3426"], [.52, "#f0a56a"], [1, "#4a170c"]]);
+    oval(g, W * .2, H * .24, 16, 16, "#fff3da"); oval(g, W * .82, H * .2, 6, 6, "#7fc4ff");     // sun and Earth
+    ridge(g, W, H, .5, .15, "#a3492c"); ridge(g, W, H, .55, .07, "#8a3620");
+    g.fillStyle = "#a8462a"; g.fillRect(0, H * .55, W, H);
+    const m = Math.min(H, Math.max(W, H * .75));
+    for (const [x, y, r] of [[.18, .56, .13], [.52, .55, .17], [.85, .57, .11]]) {               // domes
+      g.save(); g.beginPath(); g.rect(0, 0, W, H * y); g.clip();
+      globe(g, W * x, H * y, m * r, [[0, "#ffffff"], [.45, "#9fd8e8"], [1, "#2e5566"]]); g.restore();
+      for (let k = -2; k < 3; k++) { g.strokeStyle = "#e8eef2"; g.lineWidth = 3; g.beginPath(); g.ellipse(W * x, H * y, Math.abs(k) * m * r * .4 + 1, m * r, 0, Math.PI, TAU); g.stroke(); }
+      g.fillStyle = "#d5dae0"; g.fillRect(W * x - m * r * 1.1, H * y - 5, m * r * 2.2, 12);
+      for (let k = -2; k < 3; k++) oval(g, W * x + k * m * r * .3, H * y - m * r * .22, 6, 8, "#ffe08a");
+    }
+    g.fillStyle = "#c9ced9"; g.fillRect(W * .28, H * .535, W * .14, 10); g.fillRect(W * .65, H * .54, W * .13, 10);
+    g.fillStyle = "#d5dae0"; g.fillRect(W * .69, H * .38, 4, H * .17); oval(g, W * .69, H * .38, 18, 9, "#eef1f5", -.5);
+    for (let k = 0; k < 4; k++) poly(g, "#2b4a9a", [[W * (.01 + k * .045), H * .66], [W * (.04 + k * .045), H * .66], [W * (.052 + k * .045), H * .62], [W * (.022 + k * .045), H * .62]]);
+    craters(g, W, H, .62, 55, "#6e2414", "#cc6a40");
+    for (let i = 0; i < 500; i++) { const d = R(); oval(g, R(W), H * (.58 + d * .42), 1 + d * 6, 1 + d * 3, pick(["#5e1f12", "#c96b42", "#8d341f"])); }
+  },
+  who: i => paintCat(i, true),
+});
+music("NaAb1s0MCQQ", "Sonic music");
+</script>
+</body>
+</html>
