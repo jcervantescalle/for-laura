@@ -12,7 +12,7 @@ nav a{color:#fff;display:inline-block;padding:8px 7px}
 </style>
 </head>
 <body>
-<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a></nav>
+<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a> <a href="cats.html">cat planet</a></nav>
 <canvas id="c" role="img" aria-label="A moonlit meadow of flowers below mountains, with fireflies, butterflies and hummingbirds"></canvas>
 <script>
 // ============================================================
@@ -42,6 +42,56 @@ function thread(x, x0, y0, cx, cy, x1, y1, col, w, a = 1) {
   x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(cx, cy, x1, y1); x.stroke(); x.globalAlpha = 1;
 }
 
+const moon = () => [W * .8, H * .13];
+const jupiter = () => [W * .2, H * .17, Math.max(22, Math.min(38, W / 20))];
+
+// ---------- jet fighter and its whoosh ----------
+let jetStart = -1, audio;
+function whoosh() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = audio || new AC(); audio.resume();
+  const t = audio.currentTime, len = 3.2;
+  const buf = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource(); src.buffer = buf;
+  const f = audio.createBiquadFilter(); f.type = "bandpass"; f.Q.value = .9;
+  f.frequency.setValueAtTime(250, t); f.frequency.exponentialRampToValueAtTime(2600, t + 1.5); f.frequency.exponentialRampToValueAtTime(160, t + len);
+  const v = audio.createGain();
+  v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.9, t + 1.5); v.gain.exponentialRampToValueAtTime(.001, t + len);
+  let out = src.connect(f).connect(v);
+  if (audio.createStereoPanner) {                // sound travels left to right
+    const pan = audio.createStereoPanner();
+    pan.pan.setValueAtTime(-1, t); pan.pan.linearRampToValueAtTime(1, t + len);
+    out = out.connect(pan);
+  }
+  out.connect(audio.destination); src.start(t);
+}
+function jet(now) {
+  if (jetStart < 0) return;
+  const k = (now - jetStart) / 3000;
+  if (k > 1.6) { jetStart = -1; return; }
+  const size = Math.max(.55, Math.min(1.2, W / 800));
+  const x = -120 + k * (W + 240), y = H * .25 - k * H * .1, tilt = Math.atan2(-H * .1, W + 240);
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(size, size);
+  const trail = g.createLinearGradient(-420, 0, -60, 0);
+  trail.addColorStop(0, "transparent"); trail.addColorStop(1, "rgba(220,225,255,.55)");
+  g.fillStyle = trail; g.fillRect(-420, -3, 360, 6);
+  const fire = R(34, 20);
+  for (const [len, h, col] of [[fire * 1.6, 7, "rgba(255,120,30,.8)"], [fire, 4, "#ffd35a"], [fire * .5, 2, "#fff"]]) {
+    g.fillStyle = col; g.beginPath(); g.moveTo(-52, -h); g.lineTo(-52 - len, 0); g.lineTo(-52, h); g.fill();
+  }
+  const shape = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); };
+  shape("#586276", [[-6, -4], [-32, -24], [-20, -24], [18, -4]]);                       // far wing
+  shape("#7d889e", [[-34, -6], [-52, -32], [-40, -32], [-18, -6]]);                     // tail fin
+  shape("#98a3b8", [[66, 1], [30, -7], [-52, -8], [-54, 7], [20, 8]]);                  // body
+  shape("#c2cbdc", [[66, 1], [30, -7], [-20, -6], [30, 0]]);
+  shape("#152a4a", [[36, -6], [24, -13], [10, -12], [4, -7]]);                          // canopy
+  shape("#6b7690", [[12, 3], [-30, 27], [-44, 27], [-26, 3]]);                          // near wing
+  shape("#4d566a", [[-38, 4], [-60, 17], [-50, 3]]);
+  g.restore();
+}
+
 // ---------- sky and mountains ----------
 function paintBack() {
   const [c, x] = layer(W, H);
@@ -53,6 +103,17 @@ function paintBack() {
   halo.addColorStop(0, "rgba(255,244,214,.8)"); halo.addColorStop(.15, "rgba(200,190,255,.18)"); halo.addColorStop(1, "transparent");
   x.fillStyle = halo; x.fillRect(mx - 110, my - 110, 220, 220);
   dot(x, mx, my, 17, "#fff4da");
+  {                                             // Jupiter
+    const [jx, jy, r] = jupiter();
+    x.save(); x.beginPath(); x.arc(jx, jy, r, 0, TAU); x.clip();
+    ["#b89272","#e8d3b4","#a9714f","#f1e3c8","#c58a62","#f4e8d2","#b57a58","#e3caa8","#9c7864"]
+      .forEach((col, i) => { x.fillStyle = col; x.fillRect(jx - r, jy - r + i * r * 2 / 9, r * 2, r * 2 / 9 + 1); });
+    for (let i = 0; i < 700; i++) dot(x, jx + R(r, -r), jy + R(r, -r), R(1.2, .3), pick(["#fff3dc", "#8d5a3c", "#d9a77d"]), .45);
+    x.fillStyle = "#b4533a"; x.beginPath(); x.ellipse(jx + r * .35, jy + r * .34, r * .26, r * .15, 0, 0, TAU); x.fill();
+    const shade = x.createRadialGradient(jx - r * .4, jy - r * .4, r * .2, jx, jy, r * 1.15);
+    shade.addColorStop(0, "transparent"); shade.addColorStop(1, "rgba(0,0,10,.75)");
+    x.fillStyle = shade; x.fillRect(jx - r, jy - r, r * 2, r * 2); x.restore();
+  }
 
   [[.36, .2, "#4b4678", "#c9c4ee"], [.46, .15, "#2d2b55", "#8f8cc4"], [.56, .09, "#171a35", "#535a8a"]].forEach(([base, amp, fill, lit], n) => {
     let pts = [H * (base + R(.04)), H * (base - amp), H * (base - amp * .3), H * (base - amp * .8), H * (base + R(.04))];
@@ -202,6 +263,7 @@ function frame(now) {
   const t = (now - start) / 1000;
   g.setTransform(D, 0, 0, D, 0, 0);
   g.drawImage(back, 0, 0, W, H);
+  jet(now);
   for (const p of plants) {
     const e = Math.min(1, Math.max(0, (t - p.delay) / 4)), grow = e * e * (3 - 2 * e);
     if (!grow) continue;
@@ -222,7 +284,7 @@ function frame(now) {
   g.shadowColor = "#000"; g.shadowBlur = 8; g.fillStyle = "#ffe9f4";
   g.fillText(MESSAGE, W / 2, H - 40, W - 30);
   g.font = `${Math.min(16, W / 25)}px Georgia, serif`;
-  g.fillText("tap a flower or a butterfly", W / 2, H - 12);
+  g.fillText("tap a flower, a butterfly, the moon or Jupiter", W / 2, H - 12);
   g.shadowBlur = 0; g.globalAlpha = 1;
   requestAnimationFrame(frame);
 }
@@ -232,6 +294,8 @@ addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() =>
 // which page does a tap at (x, y) open?
 function target(x, y) {
   const near = (p, r) => p && Math.hypot(p[0] - x, p[1] - y) < r;
+  if (near(moon(), 34)) return "moon";
+  if (near(jupiter(), jupiter()[2] + 10)) return "cats.html";
   let i = butterflies.findIndex(b => near(b.at, 40));
   if (i >= 0) return PAGES[i % 3];
   i = birds.findIndex(b => near(b.at, 40));
@@ -239,7 +303,8 @@ function target(x, y) {
   for (let n = plants.length - 1; n >= 0; n--)      // front flowers first
     if (near(plants[n].head, Math.max(24, plants[n].h * .2))) return PAGES[n % 3];
 }
-cv.addEventListener("click", e => { const page = target(e.clientX, e.clientY); if (page) location.href = page; });
+cv.addEventListener("click", e => { const page = target(e.clientX, e.clientY); if (page === "moon") { jetStart = performance.now(); whoosh(); }
+  else if (page) location.href = page; });
 cv.addEventListener("pointermove", e => cv.style.cursor = target(e.clientX, e.clientY) ? "pointer" : "default");
 build(); requestAnimationFrame(frame);
 </script>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat planet</title>
+<style>
+html,body{margin:0;height:100%;background:#050311;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;background:#222a;border:1px solid #fff6;border-radius:20px;padding:10px 16px;font:15px Georgia,serif;text-decoration:none}
+</style>
+</head>
+<body>
+<a href="index.html">Back to the meadow</a>
+<canvas id="c" role="img" aria-label="A planet full of cats drawn with text characters"></canvas>
+<script>
+// ^ and o are replaced to make each cat blink
+const CATS = [
+String.raw` /\_/\
+( o.o )
+ > ^ <
+ /   \
+(__|__)~`,
+String.raw`  |\__/,|
+  |o o  |
+  ( T   )
+ .^´--^'´.
+ (((   (((`,
+String.raw`    /\_____/\
+   /  o   o  \
+  ( ==  ^  == )
+   )         (
+  (  (  )  (  )
+ (__(__)___(__)__)`,
+String.raw`      |\      _,,,---,,_
+ zzz  /,´.-'´'    -.  ;-;;,_
+     |,4-  ) )-,_. ,\ (  ´'-'
+    '---''(_/--'  ´-'\_)`,
+String.raw` /\___/\
+(  o o  )
+(  =^=  )
+ (     )
+  (   )~~~`,
+];
+const COLOURS = ["#ffb347", "#ff8fd0", "#8fe8ff", "#fff1a8", "#c7a4ff", "#9dffa8", "#ffffff"];
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+let W, H, stars, ground, cats;
+const R = (a, b = 0) => b + Math.random() * (a - b);
+
+function build() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+  stars = Array.from({ length: 220 }, () => ({ x: R(W), y: R(H), p: R(6.3), ch: ".·*+."[R(5) | 0] }));
+  // the planet: a big ball of characters along the bottom
+  const rad = Math.max(W * .8, H * .55), cx = W / 2, top = H * .55;
+  ground = { cx, cy: top + rad, rad, chars: [] };
+  for (let y = top; y < H; y += 13) for (let x = 0; x < W; x += 9) {
+    const depth = rad - Math.hypot(x - cx, y - ground.cy);
+    if (depth < 0) continue;
+    const crater = Math.sin(x * .045) * Math.sin(y * .06 + x * .013) > .55;
+    ground.chars.push({ x, y, ch: depth < 12 ? "~" : crater ? "o" : "#%&*+=:"[R(7) | 0],
+      col: `hsl(${crater ? 320 : 265 + R(30, -15)},60%,${Math.max(14, 62 - depth * .25)}%)` });
+  }
+  // cats: a grid with a little randomness, so they fill the screen without piling up
+  const columns = W < 600 ? 2 : Math.min(6, W / 220 | 0), cell = W / columns;
+  const rows = [.3, .5, .72, .93];
+  cats = [];
+  rows.forEach((row, j) => {
+    for (let i = 0; i < columns; i++) {
+      const x = cell * (i + .5) + (j % 2 ? 1 : -1) * cell * .07;
+      const surface = ground.cy - Math.sqrt(Math.max(0, rad * rad - (x - cx) ** 2));
+      const y = H * row, floating = y < surface;
+      cats.push({ x, y, art: CATS[(i + j * 2) % CATS.length].split("\n"),
+        col: COLOURS[(i * 3 + j) % COLOURS.length], p: R(6.3), floating,
+        size: Math.min(18, H / 44) * (.9 + j * .04), meow: -9 });
+    }
+  });
+}
+
+let audio;
+function meow() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = audio || new AC(); audio.resume();
+  const t = audio.currentTime, o = audio.createOscillator(), f = audio.createBiquadFilter(), v = audio.createGain();
+  o.type = "sawtooth"; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + .15); o.frequency.linearRampToValueAtTime(430, t + .6);
+  f.type = "lowpass"; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(2200, t + .2); f.frequency.linearRampToValueAtTime(700, t + .6);
+  v.gain.setValueAtTime(.001, t); v.gain.exponentialRampToValueAtTime(.25, t + .08); v.gain.exponentialRampToValueAtTime(.001, t + .65);
+  o.connect(f).connect(v).connect(audio.destination); o.start(t); o.stop(t + .7);
+}
+
+cv.addEventListener("click", e => {
+  const cat = [...cats].reverse().find(c => c.box && e.clientX > c.box[0] && e.clientX < c.box[2] && e.clientY > c.box[1] && e.clientY < c.box[3]);
+  if (cat) { cat.meow = performance.now() / 1000; meow(); }
+});
+
+function frame(now) {
+  const t = now / 1000;
+  g.fillStyle = "#050311"; g.fillRect(0, 0, W, H);
+  g.textBaseline = "top"; g.textAlign = "left"; g.font = "12px Courier New, monospace";
+  for (const s of stars) { g.globalAlpha = .35 + .65 * Math.abs(Math.sin(t + s.p)); g.fillStyle = "#fff"; g.fillText(s.ch, s.x, s.y); }
+  g.globalAlpha = 1; g.font = "bold 12px Courier New, monospace";
+  for (const c of ground.chars) { g.fillStyle = c.col; g.fillText(c.ch, c.x, c.y); }
+  for (const c of cats) {
+    const longest = Math.max(...c.art.map(l => l.length));
+    c.size = Math.min(c.size, W / (W < 600 ? 2 : Math.min(6, W / 220 | 0)) * .95 / (longest * .6));   // fit its space
+    g.font = `bold ${c.size}px Courier New, monospace`;
+    const wide = Math.max(...c.art.map(l => l.length)) * g.measureText("m").width, tall = c.art.length * c.size;
+    const x = c.x - wide / 2 + (c.floating ? Math.sin(t * .5 + c.p) * 10 : 0);
+    const y = c.y - tall + Math.sin(t * (c.floating ? 1 : 2) + c.p) * (c.floating ? 9 : 2);
+    const blink = (t + c.p) % 4 < .18;
+    g.shadowColor = c.col; g.shadowBlur = 8; g.fillStyle = c.col;
+    c.art.forEach((line, i) => {
+      const text = blink ? line.replace(/o([ .]?)o/, "-$1-") : line;
+      g.shadowBlur = 0; g.strokeStyle = "#050311"; g.lineWidth = 2.5; g.strokeText(text, x, y + i * c.size);
+      g.shadowBlur = 4;
+      g.fillText(text, x, y + i * c.size);
+    });
+    c.box = [x, y, x + wide, y + tall];
+    if (t - c.meow < 1.5) { g.fillStyle = "#fff"; g.fillText("meow!", x + wide * .6, y - c.size * 1.2); }
+    g.shadowBlur = 0;
+  }
+  g.font = `italic ${Math.min(26, W / 17)}px Georgia, serif`; g.textAlign = "center"; g.fillStyle = "#fff";
+  g.shadowColor = "#000"; g.shadowBlur = 8;
+  g.fillText("welcome to the cat planet", W / 2, 68, W - 30);
+  g.font = "14px Georgia, serif"; g.fillText("tap a cat", W / 2, H - 24); g.shadowBlur = 0;
+  requestAnimationFrame(frame);
+}
+addEventListener("resize", () => { if (Math.abs(innerWidth - W) > 20 || Math.abs(innerHeight - H) > 120) build(); });
+build(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
