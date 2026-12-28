@@ -191,28 +191,29 @@ function paintBlue() {
   return { open: face(false), shut: face(true), tail: null, w: 240, h: 270 };
 }
 
-// ---------- every cat has its own voice ----------
+// ---------- real recorded meows, a different voice for every cat ----------
 let audio;
-function meow(v) {
+const clips = [];
+function loadMeows() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  audio = audio || new AC(); audio.resume();
-  const n = v * 7919 % 97 / 97, m = v * 104729 % 89 / 89;
-  const t = audio.currentTime, len = .3 + n * .85, pitch = 330 + (v * 0.618 % 1) * 560;
-  const o = audio.createOscillator(), f = audio.createBiquadFilter(), gain = audio.createGain();
-  o.type = v % 3 === 1 ? "square" : "sawtooth";
-  o.frequency.setValueAtTime(pitch * (.75 + m * .5), t);
-  o.frequency.linearRampToValueAtTime(pitch * (1.15 + n * .5), t + len * (.15 + m * .5));
-  o.frequency.exponentialRampToValueAtTime(pitch * (v % 4 === 0 ? 1.4 : .65), t + len);
-  f.type = "bandpass"; f.Q.value = 2 + m * 4;
-  f.frequency.setValueAtTime(700 + n * 500, t); f.frequency.linearRampToValueAtTime(1600 + m * 1200, t + len * .4); f.frequency.linearRampToValueAtTime(600, t + len);
-  gain.gain.setValueAtTime(.001, t); gain.gain.exponentialRampToValueAtTime(.5, t + .05 + n * .1); gain.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(f).connect(gain).connect(audio.destination); o.start(t); o.stop(t + len);
-  if (v % 5 === 2 || v % 5 === 4) {                       // purring trill
-    const l = audio.createOscillator(), depth = audio.createGain();
-    l.frequency.value = 18 + n * 14; depth.gain.value = pitch * .08; l.connect(depth).connect(o.frequency); l.start(t); l.stop(t + len);
-  }
+  if (!AC || audio) return;
+  audio = new AC();
+  for (let i = 0; i < 10; i++) fetch(`meows/meow${i}.mp3`).then(r => r.arrayBuffer())
+    .then(data => audio.decodeAudioData(data, sound => clips[i] = sound, () => {})).catch(() => {});
 }
+function meow(v) {
+  loadMeows();
+  if (!audio) return;
+  audio.resume();
+  const sound = clips[v % 10];
+  if (!sound) return;
+  const src = audio.createBufferSource(), gain = audio.createGain();
+  src.buffer = sound;
+  src.playbackRate.value = [1, 1.12, .9, 1.2, .96][(v / 10 | 0) % 5] * (1 + (v % 3 - 1) * .03);
+  gain.gain.value = .9;
+  src.connect(gain).connect(audio.destination); src.start();
+}
+loadMeows();
 
 // ---------- music from the official YouTube player ----------
 function music(id, label) {

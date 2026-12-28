@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- I love you Laura -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proxima Centauri</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;touch-action:manipulation}
+a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;background:#222a;border:1px solid #fff6;border-radius:20px;padding:10px 16px;font:15px Georgia,serif;text-decoration:none;z-index:2}
+</style>
+</head>
+<body>
+<a href="index.html">Back to the meadow</a>
+<canvas id="space"></canvas>
+<canvas id="c" role="img" aria-label="Tiny cats floating among nebulae and planets near Proxima Centauri"></canvas>
+<script src="rt.js"></script>
+<script src="planet.js"></script>
+<script src="asciigl.js"></script>
+<script>
+const SCENE = `
+precision highp float;
+uniform float time, aspect; uniform vec2 res;
+float hash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
+  return mix(mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm(vec3 p){ float v = 0., a = .5; for(int i = 0; i < 5; i++){ v += a * noise(p); p *= 2.03; a *= .5; } return v; }
+const float PI = 3.14159265;
+// physically based shading: GGX distribution, Smith geometry, Fresnel
+vec3 pbr(vec3 albedo, vec3 n, vec3 l, float rough, vec3 light){
+  vec3 v = vec3(0,0,1), h = normalize(l + v);
+  float nl = max(dot(n,l),0.), nv = max(dot(n,v),1e-3), nh = max(dot(n,h),0.), vh = max(dot(v,h),0.);
+  float a = rough*rough, a2 = a*a, d = a2 / (PI * pow(nh*nh*(a2-1.)+1., 2.)), k = (rough+1.)*(rough+1.)/8.;
+  float g = nl/(nl*(1.-k)+k) * nv/(nv*(1.-k)+k), f = .04 + .96*pow(1.-vh, 5.);
+  return (albedo*(1.-f)/PI + d*g*f/(4.*nl*nv+1e-3)) * light * nl * 3.6 + albedo * .035 * vec3(.6,.7,1.);
+}
+vec3 planet(vec3 col, vec2 p, vec2 at, float r, int kind){
+  vec2 q = (p - at) / r; float d = length(q);
+  vec3 star = vec3(.62*aspect, .66, 1.1), L = normalize(star - vec3(at, 0.));
+  vec3 air = kind == 0 ? vec3(.35,.65,1.) : kind == 1 ? vec3(1.,.55,.3) : vec3(.75,.6,1.);
+  float rim = clamp(dot(normalize(vec3(q,0.)), L) * .7 + .4, 0., 1.);
+  if (d > 1.) return col + air * exp(-(d-1.)*16.) * rim * .7;
+  vec3 n = vec3(q, sqrt(1. - d*d));
+  float s = time * .03; vec3 t = vec3(n.x*cos(s) + n.z*sin(s), n.y, -n.x*sin(s) + n.z*cos(s));   // it turns
+  vec3 albedo; float rough = .85;
+  if (kind == 0) {                       // an ocean world with land and clouds
+    float land = smoothstep(.5, .53, fbm(t*2.4)), cloud = smoothstep(.48, .75, fbm(t*3.5 + vec3(7., time*.01, 0.)));
+    albedo = mix(vec3(.01,.07,.22), mix(vec3(.04,.16,.04), vec3(.3,.22,.11), fbm(t*7.)), land);
+    rough = mix(.22, .9, max(land, cloud));
+    albedo = mix(albedo, vec3(.85), cloud);
+  } else if (kind == 1) {                // a cratered desert world
+    float h = fbm(t*4.), c = noise(t*11.);
+    albedo = mix(vec3(.18,.05,.02), vec3(.55,.24,.09), h*1.6 - .3);
+    albedo *= 1. + .5*smoothstep(.66,.7,c) - .9*smoothstep(.72,.78,c);
+    n = normalize(n + .5*(vec3(fbm(t*9.), fbm(t*9.+3.), fbm(t*9.+6.)) - .5));
+  } else {                               // a banded giant
+    float y = t.y + .12*(fbm(t*3.)-.5) + .04*(fbm(t*11.)-.5);
+    albedo = mix(vec3(.14,.05,.22), vec3(.6,.36,.42), .5 + .5*sin(y*17.));
+    albedo = mix(albedo, vec3(.72,.58,.42), .5 + .5*sin(y*41. + 2.) - .4);
+  }
+  vec3 c = pbr(albedo, n, L, rough, vec3(1.55,1.2,1.05));
+  c += air * pow(1.-n.z, 2.5) * rim * .8;
+  return mix(col, c, smoothstep(1., .985, d));
+}
+void main(){
+  vec2 uv = gl_FragCoord.xy / res * 2. - 1., p = vec2(uv.x * aspect, uv.y);
+  vec3 q = vec3(p * 1.3, time * .015);
+  vec3 warp = vec3(fbm(q), fbm(q + 4.2), fbm(q + 8.1));
+  float a = fbm(q + warp*2.2), b = fbm(q*1.7 + warp.yzx*2.5 + 3.), dust = fbm(q*3. + warp*3.);
+  vec3 col = vec3(.004,.003,.015);
+  col += vec3(.55,.08,.42) * pow(smoothstep(.36,.8,a), 2.) * 1.3;
+  col += vec3(.04,.32,.55) * pow(smoothstep(.4,.82,b), 2.) * 1.3;
+  col += vec3(.9,.45,.2) * pow(smoothstep(.55,.85,a*b*2.), 3.) * .8;
+  col *= (1. - .75*smoothstep(.5,.72,dust)) * .55;
+  float st = hash(vec3(floor(gl_FragCoord.xy), 3.));
+  if (st > .985) col += vec3(.8,.85,1.) * (st-.985) * 60. * (.6 + .4*sin(time*2. + st*900.));
+  vec2 sp = p - vec2(.62*aspect, .66); float d = length(sp);     // Proxima, a red dwarf
+  col += vec3(1.,.22,.06) * (.028/(d*d + .02)) * (.8 + .4*noise(vec3(atan(sp.y,sp.x)*9., d*6. - time*.4, 0.)));
+  if (d < .15) { float mu = sqrt(1. - d*d/.0225), cells = fbm(vec3(sp*45., time*.25));
+    col = mix(vec3(.75,.1,.02), vec3(1.,.72,.3), cells*1.5 - .2) * (.55 + .7*mu); }
+  float wide = min(aspect, 1.);
+  col = planet(col, p, vec2(-.55*aspect, .42), .2*wide + .06, 0);
+  col = planet(col, p, vec2(.58*aspect, -.28), .2*wide, 1);
+  vec2 g = p - vec2(-.3*aspect, -.62); float gr = .34*wide + .06;
+  vec2 rp = vec2(g.x*.96 + g.y*.28, (-g.x*.28 + g.y*.96) * 3.4); float rr = length(rp) / gr;    // the ring
+  float ring = smoothstep(1.3,1.36,rr) * smoothstep(2.1,2.0,rr) * (.45 + .55*noise(vec3(rr*38.,0.,0.)));
+  if (rp.y > 0.) col = mix(col, vec3(.6,.48,.42), ring*.8);
+  col = planet(col, p, vec2(-.3*aspect, -.62), gr, 2);
+  if (rp.y <= 0.) col = mix(col, vec3(.7,.56,.48), ring*.85);
+  col = col*(2.51*col+.03) / (col*(2.43*col+.59)+.14);           // filmic tone mapping
+  gl_FragColor = vec4(pow(col, vec3(1./2.2)), 1.);
+}`;
+
+const space = document.getElementById("space"), cv = document.getElementById("c"), g = cv.getContext("2d");
+const gpu = AsciiGL(space);
+if (gpu) gpu.shader(SCENE);
+let W, H, cats = [];
+function build() {
+  const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  space.width = cv.width = W * d; space.height = cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+  if (gpu) { const cell = W < 600 ? 4.5 : 6.5; gpu.size(Math.ceil(W / cell), Math.ceil(H / (cell * 1.4))); }
+  if (cats.length) return;
+  const n = W < 600 ? 9 : 16, moods = ["float", "paddle", "sleep", "play"];
+  for (let i = 0; i < n; i++) cats.push({ k: i, sprite: kitten(i, true), mood: moods[i % 4], said: -9, p: i * 1.7,
+    x: (i * .618 % 1) * W * .9 + W * .05, y: H * (.18 + (i * .381 % 1) * .74), vx: (i % 2 ? 1 : -1) * (6 + i % 5 * 4), vy: (i % 3 - 1) * 5,
+    s: (W < 600 ? .2 : .24) + (i % 4) * .035 });
+}
+cv.addEventListener("click", e => {
+  const c = [...cats].reverse().find(c => Math.hypot(e.clientX - c.x, e.clientY - c.y) < 200 * c.s);
+  if (!c) return;
+  c.said = performance.now() / 1000; meow(c.k + 3);
+  if (c.mood === "sleep") c.mood = "paddle";
+});
+let last = 0;
+function frame(now) {
+  const t = now / 1000, dt = Math.min(.05, t - last); last = t;
+  if (gpu) gpu.render(t % 600);
+  g.clearRect(0, 0, W, H);
+  if (!gpu) { g.fillStyle = "#0a0620"; g.fillRect(0, 0, W, H); }
+  for (const c of cats) {
+    if (Math.floor((t + c.p * 3) / 11) !== Math.floor((t - dt + c.p * 3) / 11)) c.mood = ["float", "paddle", "sleep", "play"][Math.random() * 4 | 0];
+    const speed = c.mood === "sleep" ? .25 : c.mood === "paddle" ? 1.7 : 1;
+    c.x += c.vx * speed * dt; c.y += (c.vy * speed + Math.sin(t * .8 + c.p) * 5) * dt;
+    if (c.x < -50) c.x = W + 50; if (c.x > W + 50) c.x = -50;
+    if (c.y < 110) c.vy = Math.abs(c.vy) + 1; if (c.y > H - 40) c.vy = -Math.abs(c.vy) - 1;
+    const s = c.sprite, img = c.mood === "sleep" ? s.sleep[Math.floor(t * .8 + c.p) % 2] : c.mood === "paddle" ? s.walk[Math.floor(t * 5 + c.p) % 4]
+      : c.mood === "play" ? s.play[Math.floor(t * 5 + c.p) % 3] : s.sit[Math.floor(t + c.p) % 2];
+    const w = img.width * c.s, h = img.height * c.s;
+    g.save(); g.translate(c.x, c.y);
+    g.rotate(c.mood === "sleep" ? Math.sin(t * .3 + c.p) * .35 : Math.sin(t * .5 + c.p) * .6);
+    g.scale(c.vx > 0 ? 1 : -1, 1); g.drawImage(img, -w / 2, -h * .6, w, h); g.restore();
+    g.font = "bold 14px Courier New, monospace"; g.textAlign = "center"; g.fillStyle = "#fff";
+    if (c.mood === "sleep") { g.globalAlpha = 1 - (t * .5 + c.p) % 1; g.fillText("z", c.x + 20, c.y - 30 - (t * .5 + c.p) % 1 * 30); g.globalAlpha = 1; }
+    if (t - c.said < 1.5) g.fillText("meow!", c.x, c.y - h * .6);
+  }
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.shadowColor = "#000"; g.shadowBlur = 8;
+  g.font = `italic ${Math.min(26, W / 17)}px Georgia, serif`; g.fillText("Proxima Centauri", W / 2, 68);
+  g.font = "14px Georgia, serif"; g.fillText("tap a floating kitten", W / 2, 90); g.shadowBlur = 0;
+  requestAnimationFrame(frame);
+}
+addEventListener("resize", build);
+build(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

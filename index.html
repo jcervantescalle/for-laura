@@ -12,9 +12,10 @@ nav a{color:#fff;display:inline-block;padding:8px 7px}
 </style>
 </head>
 <body>
-<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a> <a href="cats.html">cat planet</a> <a href="mars.html">Mars</a> <a href="neptune.html">Neptune</a> <a href="moon.html">moon</a></nav>
+<nav>Bouquets: <a href="letters.html">letters</a> <a href="painted.html">painted</a> <a href="classic.html">classic</a> <a href="cats.html">cat planet</a> <a href="mars.html">Mars</a> <a href="neptune.html">Neptune</a> <a href="moon.html">moon</a> <a href="proxima.html">Proxima</a></nav>
 <canvas id="c" role="img" aria-label="A moonlit meadow of flowers below mountains, with fireflies, butterflies and hummingbirds"></canvas>
 <script src="rt.js"></script>
+<script src="asciigl.js"></script>
 <script src="travel.js"></script>
 <script>
 // ============================================================
@@ -47,11 +48,12 @@ function thread(x, x0, y0, cx, cy, x1, y1, col, w, a = 1) {
 const moon = () => [W * .8, H * .13];
 const jupiter = () => [W * .2, H * .17, Math.max(22, Math.min(38, W / 20))];
 
+const proximaStar = () => [W * .63, H * .105];
 const mars = () => [W * .6, H * .185, Math.max(14, Math.min(24, W / 36))];
 const neptune = () => [W * .39, H * .135, Math.max(16, Math.min(28, W / 30))];
 function paintPlanets(x) {
   for (const [[px, py, r], page] of [[jupiter(), "cats.html"], [mars(), "mars.html"], [neptune(), "neptune.html"]])
-    x.drawImage(RT.planet(r * D, PLANETS[page]), px - r, py - r, r * 2, r * 2);
+    x.drawImage(RT.planet(r * D * 1.15, PLANETS[page], 0, AIR[page]), px - r * 1.3, py - r * 1.3, r * 2.6, r * 2.6);
 }
 
 // ---------- jet fighter and its whoosh ----------
@@ -175,6 +177,13 @@ function paintBack() {
   });
 
   paintPlanets(x);
+  {                                             // Proxima Centauri, a small red star
+    const [sx, sy] = proximaStar(), gr = x.createRadialGradient(sx, sy, 1, sx, sy, 24);
+    gr.addColorStop(0, "#fff0d8"); gr.addColorStop(.18, "#ff6a3d"); gr.addColorStop(1, "rgba(255,40,20,0)");
+    x.fillStyle = gr; x.beginPath(); x.arc(sx, sy, 24, 0, TAU); x.fill();
+    for (const [dx, dy] of [[30, 0], [0, 30]]) thread(x, sx - dx, sy - dy, sx, sy, sx + dx, sy + dy, "#ffb08a", 1, .8);
+    x.fillStyle = "#ffcdb8"; x.font = "11px Georgia, serif"; x.textAlign = "center"; x.fillText("Proxima Centauri", sx, sy + 38);
+  }
   const ground = x.createLinearGradient(0, H * .55, 0, H);
   ground.addColorStop(0, "#14202b"); ground.addColorStop(1, "#010302");
   x.fillStyle = ground; x.fillRect(0, H * .57, W, H);
@@ -339,6 +348,7 @@ addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(() =>
 function target(x, y) {
   const near = (p, r) => p && Math.hypot(p[0] - x, p[1] - y) < r;
   if (near(moon(), 34)) return "moon";
+  if (near(proximaStar(), 30)) return "proxima.html";
   if (near(jupiter(), jupiter()[2] + 10)) return "cats.html";
   if (near(mars(), mars()[2] + 12)) return "mars.html";
   if (near(neptune(), neptune()[2] + 12)) return "neptune.html";
@@ -364,11 +374,13 @@ cv.addEventListener("click", e => {
     jetStart = performance.now(); whoosh();
     trip = jetStart + 2200;                              // watch the jet, then fly up
     tripTimer = setTimeout(() => location.href = "moon.html", 5100);
-  } else travel(PLANET_PAGES.includes(page) ? "rocket" : kindAt(e.clientX, e.clientY), page);
+  } else if (page === "proxima.html") travel("proxima", page);
+  else travel(PLANET_PAGES.includes(page) ? "rocket" : kindAt(e.clientX, e.clientY), page);
 });
 document.querySelectorAll("nav a").forEach(a => a.addEventListener("click", e => {
   const page = a.getAttribute("href");
   if (PLANET_PAGES.includes(page)) { e.preventDefault(); travel("rocket", page); }
+  if (page === "proxima.html") { e.preventDefault(); travel("proxima", page); }
 }));
 cv.addEventListener("pointermove", e => cv.style.cursor = target(e.clientX, e.clientY) ? "pointer" : "default");
 build(); requestAnimationFrame(frame);

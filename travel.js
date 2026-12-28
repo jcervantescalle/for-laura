@@ -9,38 +9,126 @@ function travel(kind, dest) {
   const W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
   cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
   document.body.appendChild(cv);
-  const cell = Math.max(6, Math.round(Math.sqrt(W * H / 7000))), cols = Math.ceil(W / cell), rows = Math.ceil(H / (cell * 1.4));
+  const cell = Math.max(5, Math.sqrt(W * H / 15000)), cols = Math.ceil(W / cell), rows = Math.ceil(H / (cell * 1.4));
   const small = document.createElement("canvas"); small.width = cols; small.height = rows;
-  const s = small.getContext("2d", { willReadFrequently: true });
-  const U = Math.min(W, H * .8) / 400, rand = (a, b = 0) => b + Math.random() * (a - b), clamp = x => Math.max(0, Math.min(1, x));
+  const s = small.getContext("2d");
+  const screen = document.createElement("canvas"); screen.width = cv.width; screen.height = cv.height;
+  const gpu = typeof AsciiGL === "function" ? AsciiGL(screen) : null;
+  if (gpu) gpu.size(cols, rows);
+  const U = Math.min(W / 260, H / 560), rand = (a, b = 0) => b + Math.random() * (a - b), clamp = x => Math.max(0, Math.min(1, x));
   const oval = (x, y, rx, ry, c, rot = 0) => { s.fillStyle = c; s.beginPath(); s.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rot, 0, 7); s.fill(); };
   const poly = (c, p) => { s.fillStyle = c; s.beginPath(); p.forEach((q, i) => i ? s.lineTo(...q) : s.moveTo(...q)); s.fill(); };
   const stars = Array.from({ length: 130 }, () => [rand(W), rand(H), rand(1.6, .4)]);
   const smoke = [];
-  const world = dest && PLANETS[dest] ? RT.planet(Math.min(300, Math.max(W, H) * .35), PLANETS[dest]) : null;
+  const world = dest && PLANETS[dest] ? RT.planet(Math.min(230, Math.max(W, H) * .3), PLANETS[dest], 0, AIR[dest]) : null;
 
-  function booster(x, y, turn) {
+  const box = (c, x, y, w, h) => { s.fillStyle = c; s.fillRect(x, y, w, h); };
+  const shade = (x, w, a, b, c) => { const gr = s.createLinearGradient(x - w / 2, 0, x + w / 2, 0); gr.addColorStop(0, b); gr.addColorStop(.35, a); gr.addColorStop(1, c); return gr; };
+  const fire = [];
+  function burn(x, y, width, blue, n) {                     // thousands of glowing particles
+    for (let i = 0; i < n; i++) fire.push({ x: x + rand(width, -width) * .5 * U, y, vx: rand(1.3, -1.3) * U, vy: rand(13, 7) * U, age: 0, life: rand(24, 10), r: rand(width * .5, width * .2) * U, blue });
+  }
+  function drawFire() {
+    for (let i = fire.length - 1; i >= 0; i--) {
+      const p = fire[i];
+      if (++p.age >= p.life) { fire.splice(i, 1); continue; }
+      p.x += p.vx + rand(1.4, -1.4) * U; p.y += p.vy;
+    }
+    // red smoke-fire first, then orange, yellow and the white-hot core on top
+    for (const [from, to, red, blue, size] of [[.55, 1, "rgba(190,30,0,.55)", "rgba(30,60,220,.5)", 1.25], [.3, .55, "rgba(255,85,0,.9)", "rgba(50,120,255,.85)", 1], [.12, .3, "rgb(255,175,0)", "rgb(90,185,255)", .75], [0, .12, "rgb(255,245,160)", "rgb(220,245,255)", .5]])
+      for (const p of fire) { const k = p.age / p.life; if (k >= from && k < to) oval(p.x, p.y, p.r * size * (1 - k * .4), p.r * size * (1.5 - k * .6), p.blue ? blue : red); }
+  }
+  function glow(x, y, r, rgb, a) {
+    const gr = s.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    s.fillStyle = gr; s.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function solidBooster(x, y, turn) {
     s.save(); s.translate(x, y); s.rotate(turn);
-    poly("#f4f6fa", [[-9 * U, -55 * U], [0, -78 * U], [9 * U, -55 * U], [9 * U, 66 * U], [-9 * U, 66 * U]]);
-    s.fillStyle = "#3a3f4c"; s.fillRect(-9 * U, -20 * U, 18 * U, 6 * U); s.restore();
+    const white = shade(0, 22 * U, "#ffffff", "#c9ced8", "#6d7484");
+    s.fillStyle = white; s.fillRect(-11 * U, -80 * U, 22 * U, 178 * U);
+    poly(white, [[-11 * U, -80 * U], [0, -116 * U], [11 * U, -80 * U]]);
+    for (const k of [-70, -20, 30, 78]) box("#2d313c", -11 * U, k * U, 22 * U, 4 * U);
+    poly("#565c6a", [[-9 * U, 98 * U], [9 * U, 98 * U], [15 * U, 112 * U], [-15 * U, 112 * U]]);
+    s.restore();
   }
-  function flame(x, y, size) {
-    for (const [len, w, c] of [[rand(150, 120), 17, "#ff5a14"], [rand(105, 85), 12, "#ffb020"], [rand(60, 45), 7, "#fff6c8"]])
-      poly(c, [[x - w * U * size, y], [x, y + len * U * size], [x + w * U * size, y]]);
+  function tank(x, y, turn) {
+    s.save(); s.translate(x, y); s.rotate(turn);
+    const orange = shade(0, 50 * U, "#ff9a3c", "#c4621c", "#6e3008");
+    s.fillStyle = orange; s.fillRect(-25 * U, -105 * U, 50 * U, 195 * U);
+    s.beginPath(); s.moveTo(-25 * U, -105 * U); s.quadraticCurveTo(-22 * U, -150 * U, 0, -168 * U); s.quadraticCurveTo(22 * U, -150 * U, 25 * U, -105 * U); s.fill();
+    oval(0, 90 * U, 25 * U, 10 * U, orange);
+    for (const k of [-60, 0, 62]) box("#8a3f0c", -25 * U, k * U, 50 * U, 4 * U);
+    s.restore();
   }
-  function rocket(x, y, sep, burning) {                    // an orange core, two white boosters, a white capsule
-    if (burning) { flame(x, y + 78 * U, 1.1); if (sep < .01) for (const k of [-1, 1]) flame(x + k * 30 * U, y + 66 * U, .75); }
-    for (const k of [-1, 1]) booster(x + k * (30 + sep * 120) * U, y + sep * sep * 260 * U, k * sep * 1.4);
-    s.fillStyle = "#e0782a"; s.fillRect(x - 20 * U, y - 75 * U, 40 * U, 150 * U);
-    s.fillStyle = "#b95a17"; s.fillRect(x + 6 * U, y - 75 * U, 14 * U, 150 * U);
-    poly("#f4f6fa", [[x - 20 * U, y - 75 * U], [x - 13 * U, y - 115 * U], [x + 13 * U, y - 115 * U], [x + 20 * U, y - 75 * U]]);
-    poly("#aab3c4", [[x - 13 * U, y - 115 * U], [x, y - 140 * U], [x + 13 * U, y - 115 * U]]);
-    s.strokeStyle = "#f4f6fa"; s.lineWidth = 3 * U; s.beginPath(); s.moveTo(x, y - 140 * U); s.lineTo(x, y - 172 * U); s.stroke();
-    for (const k of [-1, 1]) poly("#8a919f", [[x + k * 8 * U, y + 75 * U], [x + k * 18 * U, y + 90 * U], [x - k * 2 * U, y + 88 * U]]);
+  function orbiter(x, y, turn) {
+    s.save(); s.translate(x, y); s.rotate(turn);
+    const white = shade(0, 36 * U, "#ffffff", "#d5dae4", "#7c8496");
+    for (const k of [-1, 1]) {
+      poly("#dfe3ec", [[k * 14 * U, -5 * U], [k * 28 * U, 30 * U], [k * 74 * U, 80 * U], [k * 74 * U, 95 * U], [k * 14 * U, 92 * U]]);
+      poly("#20232c", [[k * 14 * U, -5 * U], [k * 28 * U, 30 * U], [k * 74 * U, 80 * U], [k * 64 * U, 80 * U], [k * 22 * U, 34 * U]]);
+      oval(k * 16 * U, 82 * U, 9 * U, 20 * U, "#c3c9d6");
+    }
+    s.fillStyle = white; s.fillRect(-17 * U, -62 * U, 34 * U, 158 * U);
+    s.beginPath(); s.moveTo(-17 * U, -62 * U); s.quadraticCurveTo(-15 * U, -100 * U, 0, -106 * U); s.quadraticCurveTo(15 * U, -100 * U, 17 * U, -62 * U); s.fill();
+    oval(0, -100 * U, 8 * U, 8 * U, "#15171d");
+    for (const k of [-1, 1]) poly("#0d1630", [[k * 2 * U, -82 * U], [k * 14 * U, -74 * U], [k * 12 * U, -66 * U], [k * 2 * U, -70 * U]]);
+    box("#8d95a8", -1.5 * U, -50 * U, 3 * U, 120 * U);
+    poly("#b9bfcd", [[-4 * U, 40 * U], [4 * U, 40 * U], [5 * U, 100 * U], [-5 * U, 100 * U]]);
+    for (const [ex, ey] of [[-11, 100], [11, 100], [0, 94]]) poly("#4a505e", [[(ex - 5) * U, ey * U], [(ex + 5) * U, ey * U], [(ex + 8) * U, (ey + 13) * U], [(ex - 8) * U, (ey + 13) * U]]);
+    s.restore();
   }
-  function label(x, y) {                                    // plain lettering, written crisply on top
-    g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillStyle = "#fff"; g.font = `bold ${22 * U}px Courier New, monospace`;
-    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("NASA", 0, 0); g.restore();
+  function falcon(x, y, first) {                             // a white rocket with a crew capsule on top
+    const white = shade(x, 30 * U, "#ffffff", "#cfd4de", "#6f7688");
+    if (first) {
+      box(white, x - 15 * U, y - 20 * U, 30 * U, 130 * U); box("#1c1f27", x - 15 * U, y - 34 * U, 30 * U, 14 * U);
+      for (const k of [-1, 1]) { box("#8d94a4", x + (k > 0 ? 15 : -27) * U, y - 34 * U, 12 * U, 8 * U);
+        poly("#20242e", [[x + k * 15 * U, y + 70 * U], [x + k * 27 * U, y + 116 * U], [x + k * 15 * U, y + 108 * U]]); }
+      box("#3c414d", x - 12 * U, y + 110 * U, 24 * U, 8 * U);
+    }
+    box(white, x - 15 * U, y - 92 * U, 30 * U, 58 * U);
+    dragon(x, y - 106 * U, 1);
+  }
+  function dragon(x, y, k) {                                  // the capsule and its trunk
+    const u = U * k, white = shade(x, 34 * u, "#ffffff", "#d0d5df", "#737a8c");
+    box("#e8ebf2", x - 15 * u, y - 4 * u, 30 * u, 22 * u); box("#152850", x - 15 * u, y - 4 * u, 13 * u, 22 * u);
+    poly(white, [[x - 17 * u, y - 4 * u], [x - 9 * u, y - 34 * u], [x + 9 * u, y - 34 * u], [x + 17 * u, y - 4 * u]]);
+    oval(x, y - 34 * u, 9 * u, 6 * u, white);
+    for (const i of [-1, 1]) oval(x + i * 6 * u, y - 18 * u, 2.6 * u, 3.4 * u, "#0d1630");
+  }
+  function astronaut(x, y, k, step) {
+    const u = U * k, white = shade(x, 30 * u, "#ffffff", "#dde2ec", "#8b93a8");
+    box("#7d869c", x - 17 * u, y - 46 * u, 11 * u, 30 * u);
+    for (const i of [-1, 1]) { const swing = Math.sin(step) * i * 8 * u;
+      s.strokeStyle = "#e4e8f0"; s.lineWidth = 9 * u; s.lineCap = "round";
+      s.beginPath(); s.moveTo(x, y - 20 * u); s.lineTo(x + swing, y); s.stroke();
+      s.beginPath(); s.moveTo(x, y - 38 * u); s.lineTo(x + i * 14 * u - swing * .5, y - 24 * u); s.stroke();
+      oval(x + swing + 3 * u, y + 2 * u, 7 * u, 4 * u, "#444a58"); }
+    oval(x, y - 32 * u, 12 * u, 18 * u, white); box("#e8702a", x - 6 * u, y - 34 * u, 12 * u, 5 * u);
+    oval(x, y - 56 * u, 14 * u, 13 * u, white); oval(x + 3 * u, y - 56 * u, 9 * u, 8 * u, "#20355f"); oval(x + 6 * u, y - 59 * u, 2.5 * u, 2.5 * u, "#bfe4ff");
+  }
+  function tower(x, ground, h, t) {
+    s.strokeStyle = "#a4432e"; s.lineWidth = 4 * U;
+    for (const k of [0, 30]) { s.beginPath(); s.moveTo(x + k * U, ground); s.lineTo(x + k * U, ground - h); s.stroke(); }
+    for (let y = 0; y < h - 20 * U; y += 26 * U) { s.beginPath(); s.moveTo(x, ground - y); s.lineTo(x + 30 * U, ground - y - 26 * U); s.moveTo(x + 30 * U, ground - y); s.lineTo(x, ground - y - 26 * U); s.stroke(); }
+    if (Math.sin(t * 8) > 0) glow(x + 15 * U, ground - h, 16 * U, "255,60,40", 1);
+    for (const k of [-1, 1]) { glow(W / 2 + k * 110 * U, ground, 60 * U, "255,240,200", .5); }
+  }
+  function earth(cy, r) {
+    const gr = s.createRadialGradient(W / 2 - r * .2, cy - r * .9, r * .1, W / 2, cy, r);
+    gr.addColorStop(0, "#6fd0ff"); gr.addColorStop(.6, "#1c62c8"); gr.addColorStop(1, "#06204d");
+    glow(W / 2, cy, r * 1.08, "120,200,255", .55); oval(W / 2, cy, r, r, gr);
+    for (let i = 0; i < 40; i++) { const a = -2.6 + (i * .618 % 1) * 2.1, d = r * (.72 + (i * .37 % 1) * .26);
+      oval(W / 2 + Math.cos(a) * d, cy + Math.sin(a) * d, (10 + i % 6 * 6) * U, (3 + i % 4 * 2) * U, i % 3 ? "rgba(255,255,255,.65)" : "#3f8f55", a + 1.57); }
+  }
+  function smokePuffs(x, y, lift, make) {
+    if (make) for (let i = 0; i < 5; i++) smoke.push({ x: x + rand(36, -36) * U, y, vx: rand(7, -7) * U, r: rand(20, 8) * U, age: 0 });
+    for (let i = smoke.length - 1; i >= 0; i--) { const p = smoke[i]; p.age++; p.x += p.vx; p.r += .9 * U; p.y += lift;
+      if (p.age > 70) { smoke.splice(i, 1); continue; }
+      oval(p.x, p.y, p.r, p.r * .75, `rgba(215,210,215,${.42 * (1 - p.age / 70)})`); oval(p.x - p.r * .2, p.y - p.r * .2, p.r * .5, p.r * .4, `rgba(255,140,50,${.45 * (1 - p.age / 25)})`); }
+  }
+  function label(x, y, text, color) {                       // plain lettering, written crisply on top
+    g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillStyle = color; g.font = `bold ${13 * U}px Courier New, monospace`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 0, 0); g.restore();
   }
   function starfield(speed) {
     s.strokeStyle = "#dfe6ff";
@@ -49,28 +137,80 @@ function travel(kind, dest) {
       s.lineWidth = p[2] * cell * .7; s.beginPath(); s.moveTo(p[0], p[1]); s.lineTo(p[0], p[1] - Math.max(cell * .7, p[2] * speed * 2.5)); s.stroke();
     }
   }
-  function launch(t) {                                      // returns where to write the lettering
-    const up = clamp((t - 1.4) / 2.2), space = clamp((t - 2) / 1.6), arrive = clamp((t - 4.2) / 1.9);
-    const sky = [40 * (1 - space), 110 * (1 - space), 200 * (1 - space) + 8].map(v => v | 0);
-    s.fillStyle = `rgba(${sky},${t < 1.4 ? 1 : .42})`; s.fillRect(0, 0, W, H);      // leftover frames make the motion blur
-    if (space > 0) { s.globalAlpha = space; starfield(t > 4.2 ? 26 * (1 - arrive * .5) : 4 + up * 18); s.globalAlpha = 1; }
-    const shake = t > .7 && t < 2.6 ? rand(3, -3) : 0;
-    let x = W / 2 + shake, y = H * .72 - up * up * H * .2, scale = 1;
-    const ground = H * .72 + 92 * U + up * up * H * 1.4;
-    if (ground < H + 200) {
-      s.fillStyle = "#1f6b35"; s.fillRect(0, ground, W, H);
-      s.fillStyle = "#8b93a5"; s.fillRect(x - 70 * U, ground - 8 * U, 140 * U, 16 * U); s.fillRect(x - 66 * U, ground - 200 * U, 10 * U, 200 * U);
-      for (let k = 0; k < 6; k++) s.fillRect(x - 66 * U, ground - (30 + k * 32) * U, 30 * U, 4 * U);
+  function launch(t) {                                      // the space shuttle
+    const up = clamp((t - 1.8) / 2.6), space = clamp((t - 2.6) / 2), arrive = clamp((t - 5.8) / 2.1);
+    const sky = [40 * (1 - space), 105 * (1 - space), 195 * (1 - space) + 10].map(v => v | 0);
+    box(`rgba(${sky},${t < 1.8 ? 1 : .5})`, 0, 0, W, H);                  // leftover frames make the motion blur
+    if (space > 0) { s.globalAlpha = space; starfield(t > 5.8 ? 26 * (1 - arrive * .5) : 3 + up * 16); s.globalAlpha = 1; }
+    const shake = t > 1 && t < 3.4 ? rand(3.5, -3.5) * U : 0;
+    let x = W / 2 + shake, y = H * .62 - up * up * H * .1, scale = 1;
+    const ground = H * .62 + 116 * U + up * up * H * 1.6, solid = t < 4.3, tanked = t < 5.4;
+    if (ground < H + 320 * U) {
+      box("#1d5c30", 0, ground, W, H); box("#8b93a5", W / 2 - 95 * U, ground - 8 * U, 190 * U, 20 * U);
+      tower(W / 2 - 108 * U, ground, 270 * U, t);
     }
-    if (t > .6 && t < 3) for (let i = 0; i < 4; i++) smoke.push({ x: x + rand(30, -30) * U, y: Math.min(ground, y + 150 * U), vx: rand(5, -5) * U, r: rand(20, 8) * U, age: 0 });
-    for (const p of smoke) { p.age++; p.x += p.vx; p.r += .8 * U; p.y += up * 9; if (p.age < 60) oval(p.x, p.y, p.r, p.r * .8, `rgba(225,225,235,${.55 * (1 - p.age / 60)})`); }
+    if (t > .9 && t < 3.8) smokePuffs(W / 2, Math.min(ground, y + 200 * U), up * 11 + .4, true); else smokePuffs(0, 0, up * 11, false);
     if (arrive > 0 && world) {
-      const r = (30 + arrive * arrive * 190) * U, py = H * (.16 + arrive * .24);
-      s.drawImage(world, W / 2 - r, py - r, r * 2, r * 2);
-      y = H * .52 - arrive * (H * .52 - py); scale = 1 - arrive * .9;
+      const r = (40 + arrive * arrive * 170) * U, py = H * (.18 + arrive * .24);
+      s.drawImage(world, W / 2 - r * 1.14, py - r * 1.14, r * 2.28, r * 2.28);
+      y = H * .62 - arrive * (H * .62 - py); scale = 1 - arrive * .85;
     }
-    s.save(); s.translate(x, y); s.scale(scale, scale); rocket(0, 0, clamp((t - 3.3) / .9), t > .7); s.restore();
-    return { x, y: y - 8 * U * scale, scale, text: t < .5 ? "3" : t < .9 ? "2" : t < 1.3 ? "1" : t < 2.4 ? "liftoff!" : t < 4.2 ? "leaving Earth" : "arriving..." };
+    if (t > 1) {
+      if (solid) { glow(x, y + 150 * U, 140 * U, "255,110,0", .45); for (const k of [-1, 1]) burn(x + k * 36 * U, y + 112 * U, 24, false, 9); }
+      burn(x, y + 108 * U * scale, (solid ? 20 : 15) * scale, true, solid ? 4 : 6);
+    }
+    drawFire();
+    const sep = clamp((t - 4.3) / 1.1), drop = clamp((t - 5.4) / 1);
+    if (tanked || drop < 1) tank(x, y + drop * drop * 420 * U, drop * .9);
+    if (solid || sep < 1) for (const k of [-1, 1]) solidBooster(x + k * (36 + sep * 130) * U, y + sep * sep * 380 * U, k * sep * 1.6);
+    s.save(); s.translate(x, y); s.scale(scale, scale); orbiter(0, 0, 0); s.restore();
+    return { text: t < .5 ? "3" : t < .9 ? "2" : t < 1.3 ? "1" : t < 3 ? "liftoff!" : t < 4.3 ? "climbing..." : t < 5.4 ? "booster separation" : t < 5.8 ? "tank separation" : "arriving...",
+      labels: scale > .8 ? [[x, y + 30 * U, "NASA", "#14181f"]] : [] };
+  }
+  function proxima(t) {                                     // astronaut, rocket, space station, warp
+    const labels = [];
+    if (t < 5.4) {
+      const up = clamp((t - 3) / 2.2);
+      box(`rgba(${18 * (1 - up)},${28 * (1 - up)},${70 * (1 - up) + 8},${t < 3 ? 1 : .5})`, 0, 0, W, H);
+      starfield(.3 + up * 14);
+      const ground = H * .76 + up * up * H * 1.5, x = W / 2, y = H * .76 - 118 * U - up * up * H * .2;
+      if (ground < H + 300 * U) { box("#2b3340", 0, ground, W, H); box("#8b93a5", x - 60 * U, ground - 6 * U, 120 * U, 16 * U); tower(x - 80 * U, ground, 250 * U, t);
+        if (t < 2.6) box("#c9ced9", x - 62 * U, ground - 28 * U, 48 * U, 7 * U); }
+      if (t > 2.8) { smokePuffs(x, Math.min(ground, y + 190 * U), up * 11 + .4, t < 4.4); glow(x, y + 150 * U, 100 * U, "255,110,0", .45); burn(x, y + 116 * U, 24, false, 12); }
+      drawFire(); falcon(x, y, true);
+      labels.push([x, y + 40 * U, "SpaceX", "#14181f"]);
+      if (t < 2.6) { const k = clamp(t / 2.2); astronaut(x + (1 - k) * 110 * U - 4 * U, ground - 10 * U, 1.15 * (1 - clamp((t - 2.2) / .4) * .8), t * 9); }
+      return { text: t < 2.6 ? "boarding..." : "liftoff!", labels };
+    }
+    if (t < 9.6) {                                            // the International Space Station
+      const k = clamp((t - 5.4) / 2.8), out = clamp((t - 8.4) / 1.2), sy = H * .34, sx = W / 2;
+      box("#02030c", 0, 0, W, H); starfield(.15); earth(H * 1.45, H * .72);
+      box("#c9ced8", sx - 125 * U, sy - 4 * U, 250 * U, 8 * U);
+      for (let i = -12; i < 12; i++) box("#6d7486", sx + i * 10.4 * U, sy - 4 * U, 2 * U, 8 * U);
+      for (const i of [-118, -88, 62, 92]) for (const v of [-66, 8]) {
+        box("#d99a2b", sx + i * U, sy + v * U, 26 * U, 58 * U);
+        for (let n = 1; n < 6; n++) box("#4a2f10", sx + i * U, sy + (v + n * 10) * U, 26 * U, 2 * U);
+        box("#f4d58a", sx + (i + 12) * U, sy + v * U, 2 * U, 58 * U);
+      }
+      for (const i of [-44, 24]) box("#eef1f6", sx + i * U, sy - 48 * U, 20 * U, 42 * U);
+      const hull = shade(sx, 34 * U, "#ffffff", "#c6ccd8", "#697082");
+      box(hull, sx - 17 * U, sy - 34 * U, 34 * U, 92 * U); for (const v of [-20, 8, 36]) box("#7d8598", sx - 17 * U, sy + v * U, 34 * U, 3 * U);
+      for (const i of [-1, 1]) { box("#e8ebf2", sx + (i > 0 ? 17 : -47) * U, sy + 14 * U, 30 * U, 20 * U); oval(sx + i * 32 * U, sy + 24 * U, 4 * U, 4 * U, "#152850"); }
+      box("#8d95a8", sx - 8 * U, sy + 58 * U, 16 * U, 9 * U);
+      const dy = H * .8 + (sy + 102 * U - H * .8) * k * k * (3 - 2 * k);
+      if (k < 1) for (const i of [-1, 1]) if (Math.random() < .45) oval(sx + i * rand(26, 17) * U, dy - rand(20, 0) * U, 4 * U, 2 * U, "#cfe8ff");
+      dragon(sx, dy, 1.15);
+      if (t > 8.4) { const a = out * 2.4; astronaut(sx + 30 * U + Math.sin(a) * 45 * U, sy + 90 * U + out * 30 * U, .75, t * 3);
+        s.strokeStyle = "#ffd23f"; s.lineWidth = 2 * U; s.beginPath(); s.moveTo(sx, sy + 62 * U); s.quadraticCurveTo(sx + 50 * U, sy + 40 * U, sx + 30 * U + Math.sin(a) * 45 * U, sy + 60 * U + out * 30 * U); s.stroke(); }
+      return { text: t < 8.2 ? "approaching the ISS..." : t < 8.6 ? "docked!" : "a quick hello at the station", labels };
+    }
+    const k = clamp((t - 9.6) / 2.6), cx = W / 2, cy = H * .46;               // warp to the red star
+    box("rgba(3,0,12,.28)", 0, 0, W, H);
+    for (let i = 0; i < 90; i++) { const a = i * 2.39996, d = ((i * .618 % 1) + k * (2 + i % 3)) % 1, far = Math.hypot(W, H) * .62;
+      s.strokeStyle = `hsl(${i % 3 ? 220 : 15},90%,${55 + d * 40}%)`; s.lineWidth = cell * (.5 + d);
+      s.beginPath(); s.moveTo(cx + Math.cos(a) * d * far, cy + Math.sin(a) * d * far); s.lineTo(cx + Math.cos(a) * d * d * far * 1.6, cy + Math.sin(a) * d * d * far * 1.6); s.stroke(); }
+    glow(cx, cy, (30 + k * k * 420) * U, "255,70,30", .95); glow(cx, cy, (12 + k * k * 170) * U, "255,225,160", 1);
+    return { text: "to Proxima Centauri...", labels };
   }
   function butterfly(x, y, size, hue, flap) {
     for (const k of [-1, 1]) { oval(x + k * size * flap * .6, y - size * .25, size * flap * .65, size * .45, `hsl(${hue},95%,62%)`, k * -.5);
@@ -100,29 +240,28 @@ function travel(kind, dest) {
     }
   }
 
-  const length = kind === "rocket" ? 6.3 : 2.4, start = performance.now();
-  if (kind === "rocket" && typeof whoosh === "function") setTimeout(whoosh, 600);
+  const length = kind === "rocket" ? 8.1 : kind === "proxima" ? 12.2 : 2.4, start = performance.now();
+  const long = length > 3;
+  if (typeof whoosh === "function") {
+    if (kind === "rocket") setTimeout(whoosh, 900);
+    if (kind === "proxima") { setTimeout(whoosh, 2800); setTimeout(whoosh, 9400); }
+  }
+  let done = false;
+  const arrive = () => { if (!done) { done = true; location.href = dest; } };
+  if (long) setTimeout(() => cv.addEventListener("click", arrive), 700);
   function frame(now) {
     if (!cv.isConnected) return;
     const t = (now - start) / 1000;
     s.setTransform(cols / W, 0, 0, rows / H, 0, 0);
-    const info = kind === "rocket" ? launch(t) : (dive(t, clamp(t / length)), null);
-    const px = s.getImageData(0, 0, cols, rows).data, ch = H / rows;
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    g.font = `bold ${ch}px Courier New, monospace`; g.textBaseline = "top"; g.textAlign = "left";
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const i = (y * cols + x) * 4, r = px[i], gr = px[i + 1], b = px[i + 2], lum = (r * .3 + gr * .59 + b * .11) / 255;
-      if (lum < .03) continue;
-      g.fillStyle = `rgb(${r * .5 | 0},${gr * .5 | 0},${b * .5 | 0})`; g.fillRect(x * W / cols, y * ch, W / cols + .5, ch + .5);
-      g.fillStyle = `rgb(${Math.min(255, r * 1.25 + 25)},${Math.min(255, gr * 1.25 + 25)},${Math.min(255, b * 1.25 + 25)})`;
-      g.fillText(".:-=+*xoahk#&8@"[Math.min(14, lum * 17 | 0)], x * W / cols, y * ch);
-    }
+    const info = kind === "rocket" ? launch(t) : kind === "proxima" ? proxima(t) : (dive(t, clamp(t / length)), null);
+    if (gpu) { gpu.draw(small); g.drawImage(screen, 0, 0, W, H); }
+    else { g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, W, H); }
     if (info) {
-      if (info.scale > .5) label(info.x, info.y);
-      g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "italic 26px Georgia, serif"; g.shadowColor = "#000"; g.shadowBlur = 8;
-      g.fillText(info.text, W / 2, H * .1); g.shadowBlur = 0;
+      for (const l of info.labels) label(...l);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "italic 24px Georgia, serif"; g.shadowColor = "#000"; g.shadowBlur = 8;
+      g.fillText(info.text, W / 2, H * .08, W - 20); g.font = "13px Georgia, serif"; g.fillText("tap to skip", W / 2, H - 16); g.shadowBlur = 0;
     }
-    if (t < length) requestAnimationFrame(frame); else location.href = dest;
+    if (t < length) requestAnimationFrame(frame); else arrive();
   }
   requestAnimationFrame(frame);
 }

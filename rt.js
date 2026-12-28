@@ -12,16 +12,67 @@ const RT = (() => {
   const mix = (a, b, t) => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
   const ramp = (cols, t) => { t = Math.max(0, Math.min(.999, t)) * (cols.length - 1); return mix(cols[t | 0], cols[(t | 0) + 1], t % 1); };
 
-  // textures take UV coordinates from 0 to 1
+  // seamless 3D noise, so UV-mapped planets have no seams or pinched poles
+  const h3 = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const n3 = (x, y, z) => {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = t => t * t * (3 - 2 * t), u = f(x - i), v = f(y - j), w = f(z - k);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(h3(i, j, k), h3(i + 1, j, k), u), l(h3(i, j + 1, k), h3(i + 1, j + 1, k), u), v),
+      l(l(h3(i, j, k + 1), h3(i + 1, j, k + 1), u), l(h3(i, j + 1, k + 1), h3(i + 1, j + 1, k + 1), u), v), w);
+  };
+  const f3 = (p, s) => { let v = 0, a = .5; for (let i = 0; i < 5; i++) { v += a * n3(p[0] * s, p[1] * s, p[2] * s); s *= 2.07; a *= .5; } return v; };
+  const xyz = (u, v) => [Math.cos((u - .5) * 6.2832) * Math.sin(v * 3.1416), Math.cos(v * 3.1416), Math.sin((u - .5) * 6.2832) * Math.sin(v * 3.1416)];
+  const spot = (u, v, cu, cv, ru, rv) => Math.max(0, 1 - Math.hypot((u - cu) / ru, (v - cv) / rv));
+
   const tex = {
-    bands: cols => (u, v) => ramp(cols, (v * 2.3 + fbm(u * 14, v * 9) * .35) % 1),
-    rock: cols => (u, v) => ramp(cols, fbm(u * 18, v * 12) * 1.5 - .25),
-    earth: () => (u, v) => { const land = fbm(u * 9, v * 7), cloud = fbm(u * 16 + 9, v * 14);
-      return mix(land > .53 ? [60, 140, 75] : [30, 95, 200], [245, 250, 255], (cloud - .55) * 4); },
+    jupiter: () => (u, v) => {
+      const p = xyz(u, v), swirl = f3(p, 4) - .5, y = v + swirl * .07 + (f3(p, 11) - .5) * .025;
+      let c = ramp([[150, 125, 110], [196, 160, 128], [236, 222, 198], [168, 110, 76], [240, 230, 208], [186, 128, 90], [244, 232, 210], [206, 168, 130], [238, 224, 200], [160, 112, 84], [226, 208, 180], [140, 122, 112]], y);
+      c = mix(c, [120, 80, 60], (f3([p[0], p[1] * 9, p[2]], 3) - .55) * 2);
+      const eye = spot(u + swirl * .02, v, .3, .64, .075, .05);
+      return mix(c, [188, 80, 55], Math.min(1, eye * 2.5));
+    },
+    mars: () => (u, v) => {
+      const p = xyz(u, v);
+      let c = ramp([[120, 55, 35], [186, 92, 52], [214, 122, 70], [230, 160, 105]], f3(p, 2.5) * 1.6 - .3);
+      c = mix(c, [85, 50, 42], (f3([p[0] + 5, p[1], p[2]], 2) - .5) * 5);      // dark plains
+      c = mix(c, [110, 55, 38], (f3(p, 14) - .58) * 5);                          // craters
+      c = mix(c, [90, 35, 22], spot(u, v + (f3(p, 6) - .5) * .08, .42, .52, .16, .012) * 3);   // great canyon
+      return mix(c, [250, 248, 245], (Math.abs(v - .5) - .43 + (f3(p, 9) - .5) * .06) * 40);   // ice caps
+    },
+    neptune: () => (u, v) => {
+      const p = xyz(u, v);
+      let c = ramp([[40, 75, 180], [62, 112, 226], [74, 134, 240], [56, 100, 212], [38, 70, 172]], v + (f3(p, 3) - .5) * .06);
+      c = mix(c, [225, 240, 255], (f3([p[0], p[1] * 7, p[2]], 2.6) - .6) * 6);   // high white clouds
+      return mix(c, [22, 40, 115], Math.min(1, spot(u, v, .34, .6, .08, .05) * 2));
+    },
+    moon: () => (u, v) => {
+      const p = xyz(u, v);
+      let k = 150 + (f3(p, 6) - .5) * 130 - Math.max(0, f3(p, 1.7) - .48) * 320;
+      const q = n3(p[0] * 9, p[1] * 9, p[2] * 9);
+      if (q > .68) k += q < .73 ? 55 : -35;
+      return [k, k, k * 1.03];
+    },
+    bands: cols => (u, v) => { const p = xyz(u, v); return ramp(cols, (v * 2.3 + f3(p, 4) * .7) % 1); },
+    rock: cols => (u, v) => ramp(cols, f3(xyz(u, v), 5) * 1.7 - .35),
+    earth: () => (u, v) => { const p = xyz(u, v), land = f3(p, 2.2), cloud = f3([p[0] + 3, p[1] * 2, p[2]], 3);
+      return mix(land > .52 ? mix([45, 115, 55], [160, 140, 95], (f3(p, 6) - .45) * 4) : [18, 70, 165], [245, 250, 255], Math.max((cloud - .52) * 5, (Math.abs(v - .5) - .42) * 20)); },
     glass: () => (u, v) => (u * 16 % 1 < .06 || v * 9 % 1 < .07) ? [235, 240, 245] : mix([90, 160, 185], [190, 235, 245], fbm(u * 6, v * 6)),
     yarn: c => (u, v) => mix(c, [255, 255, 255], Math.sin(u * 60 + v * 45) * Math.sin(v * 22) > .35 ? .55 : 0),
     snow: () => (u, v) => mix([150, 200, 255], [250, 253, 255], fbm(u * 20, v * 14) * (v * 20 % 1 < .1 ? .4 : 1.2)),
   };
+
+  // PBR: Cook-Torrance with a GGX highlight, energy conservation and filmic tone mapping
+  const toLin = c => Math.pow(Math.max(0, c) / 255, 2.2), toSrgb = c => 255 * Math.pow(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 1 / 2.2);
+  function pbr(albedo, n, v, l, rough) {
+    const h = [l[0] + v[0], l[1] + v[1], l[2] + v[2]], hl = Math.hypot(...h);
+    const dot = (a, b) => Math.max(0, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+    const nl = dot(n, l), nv = dot(n, v) + 1e-4, nh = dot(n, h) / hl, vh = dot(v, h) / hl;
+    const a = rough * rough, a2 = a * a, D = a2 / (Math.PI * Math.pow(nh * nh * (a2 - 1) + 1, 2));
+    const k = (rough + 1) * (rough + 1) / 8, G = nl / (nl * (1 - k) + k) * (nv / (nv * (1 - k) + k));
+    const F = .04 + .96 * Math.pow(1 - vh, 5), spec = D * G * F / (4 * nl * nv + 1e-4);
+    return albedo.map(c => toSrgb((toLin(c) * (1 - F) / Math.PI + spec) * nl * 3.6 + toLin(c) * .025));
+  }
 
   function hitSphere(o, d, S) {
     const x = o[0] - S.c[0], y = o[1] - S.c[1], z = o[2] - S.c[2];
@@ -67,10 +118,8 @@ const RT = (() => {
       if (ball) {
         const P = [cam[0] + d[0] * best, cam[1] + d[1] * best, cam[2] + d[2] * best];
         const n = norm([P[0] - ball.c[0], P[1] - ball.c[1], P[2] - ball.c[2]]), [u, v] = uvOf(n);
-        const dif = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
-        const R = [2 * dif * n[0] - L[0], 2 * dif * n[1] - L[1], 2 * dif * n[2] - L[2]], v3 = norm(d);
-        const spec = Math.pow(Math.max(0, -(R[0] * v3[0] + R[1] * v3[1] + R[2] * v3[2])), 24) * (ball.shine || .25);
-        col = ball.tex(u, v).map(c => c * (.22 + .95 * dif) + 255 * spec);
+        const view = norm([-d[0], -d[1], -d[2]]), albedo = ball.tex(u, v);
+        col = pbr(albedo, n, view, L, ball.shine > .5 ? .25 : .8).map((c, i) => c + albedo[i] * .12);
       } else if (d[1] < 0) {                                  // ground, with soft ray-traced shadows
         const x = d[0] * best, z = best, far = Math.min(1, z / 30);
         const bump = fbm(x * 1.3, z * 1.3), dx = fbm(x * 1.3 + .15, z * 1.3) - bump;
@@ -107,24 +156,26 @@ const RT = (() => {
     return c;
   }
 
-  // one lit, UV-mapped planet as a sprite
-  function planet(r, texture, spin = 0) {
-    const n = Math.ceil(r * 2), c = document.createElement("canvas"); c.width = c.height = n;
-    const g = c.getContext("2d"), img = g.createImageData(n, n), L = norm([-.6, .6, .55]);
+  // one lit, UV-mapped planet with an atmosphere, as a sprite
+  function planet(r, texture, spin = 0, air) {
+    const pad = air ? 1.14 : 1, n = Math.ceil(r * 2), c = document.createElement("canvas"); c.width = c.height = n;
+    const g = c.getContext("2d"), img = g.createImageData(n, n), L = norm([-.65, .5, .58]);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const nx = (x + .5) / r - 1, ny = 1 - (y + .5) / r, q = nx * nx + ny * ny;
-      if (q > 1) continue;
-      const nz = Math.sqrt(1 - q), [u, v] = uvOf([nx, ny, nz]), dif = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
-      img.data.set([...texture((u + spin) % 1, v).map(k => k * (.15 + 1.05 * dif)), 255 * Math.min(1, (1 - q) * r / 2)], (y * n + x) * 4);
+      const nx = ((x + .5) / r - 1) * pad, ny = (1 - (y + .5) / r) * pad, q = Math.hypot(nx, ny);
+      const lit = Math.max(0, (nx * L[0] + ny * L[1]) / (q || 1) * .8 + .35);
+      if (q > 1) {                                                   // glow of the atmosphere
+        if (air) img.data.set([...air, 230 * lit * Math.pow(Math.max(0, 1 - (q - 1) / (pad - 1)), 2)], (y * n + x) * 4);
+        continue;
+      }
+      const nz = Math.sqrt(1 - q * q), [u, v] = uvOf([nx, ny, nz]);
+      let col = pbr(texture((u + spin) % 1, v), [nx, ny, nz], [0, 0, 1], L, .75);
+      if (air) col = mix(col, air, Math.pow(1 - nz, 2.5) * lit);
+      img.data.set([...col, 255 * Math.min(1, (1 - q) * r / 1.5 + (air ? 1 : 0))], (y * n + x) * 4);
     }
     g.putImageData(img, 0, 0);
     return c;
   }
   return { render, planet, tex, fbm };
 })();
-const PLANETS = {
-  "cats.html": RT.tex.bands([[160, 110, 85], [238, 220, 190], [180, 105, 70], [245, 232, 208], [190, 130, 100]]),
-  "mars.html": RT.tex.rock([[105, 35, 20], [215, 90, 45], [245, 160, 110]]),
-  "neptune.html": RT.tex.bands([[35, 80, 210], [70, 135, 245], [170, 215, 255], [45, 95, 225]]),
-  "moon.html": RT.tex.rock([[120, 122, 132], [225, 226, 230], [255, 255, 250]]),
-};
+const PLANETS = { "cats.html": RT.tex.jupiter(), "mars.html": RT.tex.mars(), "neptune.html": RT.tex.neptune(), "moon.html": RT.tex.moon() };
+const AIR = { "cats.html": [235, 205, 170], "mars.html": [255, 150, 100], "neptune.html": [110, 190, 255] };
