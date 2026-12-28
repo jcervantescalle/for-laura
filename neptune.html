@@ -14,6 +14,7 @@ a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;ba
 <body>
 <a href="index.html">Back to the meadow</a>
 <canvas id="c" role="img" aria-label="Little blue people and their cats on Neptune"></canvas>
+<script src="love.js"></script>
 <script src="rt.js"></script>
 <script src="planet.js"></script>
 <script>
@@ -21,7 +22,6 @@ a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;ba
 // The whole landscape below is written with these letters:
 world({
   title: "the little blue people of Neptune", say: "tap someone to say hello", voice: 40,
-  text: "I love you Laura  ",
   scene: (W, H) => ({ horizon: .54, sun: [.6, .65, -.4], craters: true, sky: [[2, 6, 40], [12, 42, 125], [85, 160, 235], [10, 30, 90]],
     hills: [{ h: .15, col: [120, 185, 245], seed: 2 }, { h: .07, col: [55, 115, 215], seed: 8 }],
     ground: [[22, 62, 150], [60, 135, 215], [170, 220, 255]],

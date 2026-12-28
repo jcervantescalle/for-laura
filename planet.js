@@ -17,17 +17,14 @@ function ascii(src, cw, text) {
   const px = s.getImageData(0, 0, cols, rows).data;
   const [out, g] = canvas(src.width, src.height);
   g.font = `bold ${ch * 1.05}px Courier New, monospace`; g.textBaseline = "top";
-  const RAMP = ".:-=+*coaxkbdOXW#%&8@";
-  let n = 0;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = (y * cols + x) * 4, r = px[i], gr = px[i + 1], b = px[i + 2];
     if (px[i + 3] < 90) continue;
     const lum = (.3 * r + .59 * gr + .11 * b) / 255;
     g.fillStyle = `rgb(${r * .6 | 0},${gr * .6 | 0},${b * .6 | 0})`;
     g.fillRect(x * cw, y * ch, cw + .5, ch + .5);
     g.fillStyle = `rgb(${Math.min(255, r * 1.3 + 22) | 0},${Math.min(255, gr * 1.3 + 22) | 0},${Math.min(255, b * 1.3 + 22) | 0})`;
-    const c = text ? text[n++ % text.length] : RAMP[Math.max(0, Math.min(RAMP.length - 1, lum * RAMP.length + R(2, -2) | 0))];
-    g.fillText(c, x * cw, y * ch);
+    g.fillText(loveAt(x, y), x * cw, y * ch);
   }
   return out;
 }
