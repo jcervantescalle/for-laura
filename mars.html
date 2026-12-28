@@ -14,30 +14,22 @@ a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;ba
 <body>
 <a href="index.html">Back to the meadow</a>
 <canvas id="c" role="img" aria-label="Cats in space suits living in a base on Mars"></canvas>
+<script src="rt.js"></script>
 <script src="planet.js"></script>
 <script>
 world({
-  title: "the Martian cat base", say: "tap a space cat", voice: 90, rows: [.77, .94], size: .85,
-  paint(g, W, H) {
-    sky(g, W, H, [[0, "#1c0b14"], [.3, "#7a3426"], [.52, "#f0a56a"], [1, "#4a170c"]]);
-    oval(g, W * .2, H * .24, 16, 16, "#fff3da"); oval(g, W * .82, H * .2, 6, 6, "#7fc4ff");     // sun and Earth
-    ridge(g, W, H, .5, .15, "#a3492c"); ridge(g, W, H, .55, .07, "#8a3620");
-    g.fillStyle = "#a8462a"; g.fillRect(0, H * .55, W, H);
-    const m = Math.min(H, Math.max(W, H * .75));
-    for (const [x, y, r] of [[.18, .56, .13], [.52, .55, .17], [.85, .57, .11]]) {               // domes
-      g.save(); g.beginPath(); g.rect(0, 0, W, H * y); g.clip();
-      globe(g, W * x, H * y, m * r, [[0, "#ffffff"], [.45, "#9fd8e8"], [1, "#2e5566"]]); g.restore();
-      for (let k = -2; k < 3; k++) { g.strokeStyle = "#e8eef2"; g.lineWidth = 3; g.beginPath(); g.ellipse(W * x, H * y, Math.abs(k) * m * r * .4 + 1, m * r, 0, Math.PI, TAU); g.stroke(); }
-      g.fillStyle = "#d5dae0"; g.fillRect(W * x - m * r * 1.1, H * y - 5, m * r * 2.2, 12);
-      for (let k = -2; k < 3; k++) oval(g, W * x + k * m * r * .3, H * y - m * r * .22, 6, 8, "#ffe08a");
-    }
-    g.fillStyle = "#c9ced9"; g.fillRect(W * .28, H * .535, W * .14, 10); g.fillRect(W * .65, H * .54, W * .13, 10);
-    g.fillStyle = "#d5dae0"; g.fillRect(W * .69, H * .38, 4, H * .17); oval(g, W * .69, H * .38, 18, 9, "#eef1f5", -.5);
-    for (let k = 0; k < 4; k++) poly(g, "#2b4a9a", [[W * (.01 + k * .045), H * .66], [W * (.04 + k * .045), H * .66], [W * (.052 + k * .045), H * .62], [W * (.022 + k * .045), H * .62]]);
-    craters(g, W, H, .62, 55, "#6e2414", "#cc6a40");
-    for (let i = 0; i < 500; i++) { const d = R(); oval(g, R(W), H * (.58 + d * .42), 1 + d * 6, 1 + d * 3, pick(["#5e1f12", "#c96b42", "#8d341f"])); }
+  title: "the Martian cat base", say: "tap a space kitten", voice: 90,
+  scene: (W, H) => ({ horizon: .52, sun: [-.65, .6, -.4], craters: true, sky: [[28, 10, 20], [122, 52, 40], [240, 165, 108], [110, 45, 30]],
+    hills: [{ h: .15, col: [165, 74, 46], seed: 5 }, { h: .06, col: [128, 50, 32], seed: 12 }],
+    ground: [[105, 38, 22], [180, 80, 42], [225, 135, 85]],
+    balls: [{ x: .82, y: .2, z: 60, r: .018, sky: true, tex: RT.tex.earth() },
+      ...[[.18, .63, .13], [.52, .61, .17], [.85, .64, .11]].map(([x, y, r]) => ({ x, y, r: r * Math.min(1, W / H + .25), on: true, dome: true, shine: .8, tex: RT.tex.glass() }))] }),
+  extra(g, W, H) {
+    g.fillStyle = "#c9ced9"; g.fillRect(W * .27, H * .597, W * .15, 9); g.fillRect(W * .65, H * .6, W * .12, 9);
+    g.fillStyle = "#e5e9ef"; g.fillRect(W * .69, H * .38, 4, H * .18); oval(g, W * .69, H * .38, 18, 9, "#eef1f5", -.5);
+    for (const [x, y] of [[.18, .615], [.52, .59], [.85, .625]]) for (let k = -1; k < 2; k++) oval(g, W * x + k * H * .035, H * y, 6, 8, "#ffe08a");
   },
-  who: i => paintCat(i, true),
+  who: i => kitten(i, true),
 });
 music("NaAb1s0MCQQ", "Sonic music");
 </script>

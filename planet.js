@@ -32,11 +32,8 @@ function ascii(src, cw, text) {
   return out;
 }
 
-// ---------- cats ----------
-const COATS = [
-  ["#e8913a", "#a9531a", "#fbe3c0"], ["#8b8f99", "#474b57", "#e8e9ee"], ["#2c2a33", "#111016", "#f4f4f4"],
-  ["#f3eee6", "#d8c9b4", "#ffffff"], ["#a67c52", "#4f3420", "#ead7bd"], ["#d9b98a", "#6b4a35", "#fff3df"],
-];
+// ---------- kittens ----------
+//          body / shade / light        patches             eyes
 function fur(g, x, y, rx, ry, col, n, len) {          // thousands of soft hairs
   for (let i = 0; i < n; i++) {
     const a = R(TAU), d = Math.sqrt(R()), px = x + Math.cos(a) * rx * d, py = y + Math.sin(a) * ry * d;
@@ -48,60 +45,126 @@ function ball(g, x, y, rx, ry, base, dark, light) {
   s.addColorStop(0, light); s.addColorStop(.35, base); s.addColorStop(1, dark);
   oval(g, x, y, rx, ry, s); fur(g, x, y, rx, ry, base, rx * ry / 14, 8); fur(g, x, y, rx, ry, dark, rx * ry / 60, 7);
 }
-// suit: draws a space suit and helmet
-function paintCat(i, suit) {
-  const [base, dark, light] = COATS[i % COATS.length], eye = pick(["#7ee35a", "#ffc62e", "#59c8ff", "#c6e83a"]);
-  const [c, g] = canvas(240, 270);
+const COATS = [
+  { fur: ["#f7efe4", "#cdbba6", "#ffffff"], patch: ["#e0a35f", "#8d8078"], eye: "#3d6fc4" },   // calico
+  { fur: ["#f0a04a", "#b8641f", "#ffe2bd"], stripe: "#b8641f", eye: "#4a8a3a" },
+  { fur: ["#a5a7b2", "#5f636f", "#f1f1f6"], stripe: "#5f636f", eye: "#3d6fc4" },
+  { fur: ["#f6dcb4", "#c79f70", "#fff6e6"], eye: "#3d6fc4" },
+  { fur: ["#4a4752", "#1d1b23", "#fbfbfb"], eye: "#c99a1e" },
+  { fur: ["#efe3d2", "#b9a48c", "#ffffff"], patch: ["#6d5446", "#6d5446"], eye: "#2f86d8" },
+];
+function fluff(g, x, y, rx, ry, col) {                  // long hairs round the edge
+  for (let i = 0; i < (rx + ry) * 1.3; i++) {
+    const a = R(TAU), px = x + Math.cos(a) * rx * .94, py = y + Math.sin(a) * ry * .94, l = R(13, 5);
+    line(g, col, 2.6, [[px, py], [px + Math.cos(a) * l * .6, py + Math.sin(a) * l * .5 + 1], [px + Math.cos(a) * l, py + Math.sin(a) * l + 4]]);
+  }
+}
+function puff(g, x, y, rx, ry, c) { ball(g, x, y, rx, ry, c[0], c[1], c[2]); fluff(g, x, y, rx, ry, c[0]); }
+const leg = (g, x, y, dx, dy, c, paw) => { line(g, c[0], 30, [[x, y], [x + dx * .4, y + dy * .6], [x + dx, y + dy]]); puff(g, x + dx + 4, y + dy + 2, 19, 13, [paw, c[1], "#ffffff"]); };
+const tail = (g, pts, c) => { for (let k = 0; k <= 40; k++) { const u = k / 40, v = 1 - u;
+  const x = v * v * pts[0][0] + 2 * u * v * pts[1][0] + u * u * pts[2][0], y = v * v * pts[0][1] + 2 * u * v * pts[1][1] + u * u * pts[2][1];
+  puff(g, x, y, 17 - u * 6, 17 - u * 6, k % 14 > 9 ? [c[1], c[1], c[0]] : c); } };
+function yarn(g, x, y, r, col) {
+  ball(g, x, y, r, r, col, "#6a1b4d", "#ffd9ec");
+  for (let k = -2; k < 3; k++) line(g, "#ffffffcc", 3, [[x - r * .85, y + k * r * .3], [x, y + k * r * .5 - r * .6], [x + r * .85, y + k * r * .15]]);
+}
+function catHead(g, x, y, coat) {
+  const c = coat.fur;
+  for (const s of [-1, 1]) {
+    poly(g, coat.patch ? coat.patch[(s + 1) / 2] : c[0], [[x + s * 62, y - 22], [x + s * 56, y - 82], [x + s * 14, y - 50]]);
+    poly(g, "#f7a8b8", [[x + s * 50, y - 36], [x + s * 50, y - 66], [x + s * 27, y - 48]]);
+    for (let i = 0; i < 26; i++) line(g, c[2], 2, [[x + s * R(48, 28), y - R(48, 36)], [x + s * R(56, 36), y - R(62, 46)], [x + s * R(62, 40), y - R(72, 50)]]);
+  }
+  puff(g, x, y, 68, 56, c);
+  if (coat.patch) for (const s of [-1, 1]) { const p = coat.patch[(s + 1) / 2]; oval(g, x + s * 36, y - 24, 29, 25, p, s * .5); fur(g, x + s * 36, y - 24, 29, 25, p, 110, 9); }
+  if (coat.stripe) for (const k of [-19, 0, 19]) line(g, coat.stripe, 7, [[x + k, y - 52], [x + k * .8, y - 40], [x + k * .7, y - 28]]);
+  for (const s of [-1, 1]) puff(g, x + s * 17, y + 24, 25, 19, [c[2], c[0], "#ffffff"]);
+}
+function catFace(x, cx, cy, coat, shut) {               // drawn crisply on top of the characters
+  for (const s of [-1, 1]) {
+    const ex = cx + s * 29, ey = cy + 3;
+    if (shut) line(x, "#2a1a20", 4.5, [[ex - 17, ey], [ex, ey + 13], [ex + 17, ey]]);
+    else {
+      oval(x, ex, ey, 19, 20, "#24161c"); oval(x, ex, ey + 1, 16, 17, coat.eye); oval(x, ex, ey, 11, 13, "#0b0810");
+      oval(x, ex - 6, ey - 7, 6.5, 6.5, "#fff"); oval(x, ex + 6, ey + 7, 3, 3, "#fff");
+    }
+    oval(x, cx + s * 48, cy + 24, 11, 6, "rgba(255,130,160,.45)");
+    for (let k = -1; k <= 1; k++) line(x, "rgba(255,255,255,.85)", 1.3, [[cx + s * 30, cy + 25 + k * 5], [cx + s * 62, cy + 20 + k * 8], [cx + s * 90, cy + 24 + k * 13]]);
+  }
+  oval(x, cx, cy + 20, 7, 5, "#ee6f8c");
+  for (const s of [-1, 1]) line(x, "#5a2a34", 2.4, [[cx, cy + 24], [cx + s * 3, cy + 35], [cx + s * 12, cy + 30]]);
+}
+function bowAndBell(x, cx, cy) {
+  line(x, "#ff9fc2", 9, [[cx - 40, cy + 46], [cx, cy + 64], [cx + 40, cy + 46]]);
+  for (const s of [-1, 1]) poly(x, "#ff85b3", [[cx + 14, cy + 58], [cx + 14 + s * 22, cy + 45], [cx + 14 + s * 22, cy + 70]]);
+  oval(x, cx - 6, cy + 68, 10, 10, "#ffcc33"); oval(x, cx - 9, cy + 64, 3, 3, "#fff6c0"); oval(x, cx - 6, cy + 72, 2.5, 2.5, "#7a5200");
+}
+// one picture of a kitten in a pose. Canvas is 320 x 270 and the paws touch y = 255.
+function catFrame(coat, pose, n, suit, shut) {
+  const [c, g] = canvas(320, 270);
+  const body = suit ? ["#e4e8ef", "#939bad", "#ffffff"] : coat.fur, paw = suit ? "#c3cad6" : coat.fur[2];
+  let hx = 160, hy = 100;
+  const pack = (x, y) => { if (suit) { ball(g, x, y, 30, 42, "#9aa3b5", "#50586b", "#e8ecf4"); oval(g, x, y - 18, 6, 6, "#ff4d4d"); } };
+  if (pose === "sit") {
+    pack(92, 182);
+    if (!suit) tail(g, [[195, 235], [285, 250], [262 + n * 16, 170 - n * 12]], body);
+    puff(g, 160, 190, 62, 60, body);
+    for (const s of [-1, 1]) puff(g, 160 + s * 48, 222, 30, 32, body);
+    oval(g, 160, 186, 30, 42, body[2]); fluff(g, 160, 188, 24, 36, body[2]);
+    for (const x of [138, 182]) { puff(g, x, 222, 15, 30, body); puff(g, x, 248, 20, 12, [paw, body[1], "#ffffff"]); }
+  } else if (pose === "walk") {
+    const step = [[18, -18], [4, -4], [-18, 18], [-4, 4]][n];
+    hx = 208; hy = 112 + (n % 2) * 5;
+    if (!suit) tail(g, [[82, 175], [30, 150], [44 + step[0], 62]], body);
+    leg(g, 100, 195, step[1], 48 - (n === 3 ? 12 : 0), [body[1], body[1]], paw); leg(g, 182, 195, step[0], 48 - (n === 1 ? 12 : 0), [body[1], body[1]], paw);
+    pack(125, 135);
+    puff(g, 140, 182, 78, 50, body);
+    if (coat.patch && !suit) { oval(g, 118, 160, 34, 24, coat.patch[0]); fur(g, 118, 160, 34, 24, coat.patch[0], 130, 9); }
+    if (coat.stripe && !suit) for (const k of [100, 124, 148]) line(g, coat.stripe, 8, [[k, 136], [k - 8, 156], [k - 4, 178]]);
+    leg(g, 88, 195, step[0], 52 - (n === 1 ? 14 : 0), body, paw); leg(g, 196, 195, step[1], 52 - (n === 3 ? 14 : 0), body, paw);
+  } else if (pose === "sleep") {
+    hx = 196; hy = 188 + n * 2;
+    pack(92, 165);
+    puff(g, 145, 200 - n * 3, 102, 52 + n * 3, body);
+    if (coat.patch && !suit) { oval(g, 112, 176, 40, 24, coat.patch[0]); fur(g, 112, 176, 40, 24, coat.patch[0], 150, 9); }
+    if (coat.stripe && !suit) for (const k of [90, 118, 146]) line(g, coat.stripe, 9, [[k, 155], [k - 12, 175], [k - 8, 200]]);
+    if (!suit) tail(g, [[55, 215], [120, 275], [225, 248]], body);
+  } else {                                                  // play: batting a ball of yarn
+    hx = 130; hy = 112 + [0, 6, 3][n];
+    pack(68, 185);
+    if (!suit) tail(g, [[75, 225], [8, 215], [22 + n * 22, 130 + n * 10]], body);
+    puff(g, 130, 200, 68, 48, body);
+    puff(g, 85, 232, 30, 22, body);
+    puff(g, 110, 246, 20, 12, [paw, body[1], "#ffffff"]);
+  }
+  catHead(g, hx, hy, coat);
+  const [f, x] = canvas(320, 270);
+  x.drawImage(ascii(c, 4), 0, 0);
+  catFace(x, hx, hy, coat, shut || pose === "sleep");
+  if (!suit && pose !== "sleep") bowAndBell(x, hx, hy);
+  if (pose === "play") {
+    const [p, pg] = canvas(320, 270), lift = [0, 38, 16][n];
+    yarn(pg, 262 + n * 12, 226, 29, "#ff5fa2");
+    line(pg, "#ff5fa2", 4, [[245, 245], [200, 268], [150, 252]]);
+    line(pg, body[0], 30, [[165, 200], [200, 190 - lift], [228, 212 - lift]]);
+    puff(pg, 232, 214 - lift, 20, 16, [paw, body[1], "#ffffff"]);
+    x.drawImage(ascii(p, 4), 0, 0);
+  }
   if (suit) {
-    oval(g, 66, 185, 30, 52, "#8d96a8"); oval(g, 174, 185, 30, 52, "#8d96a8");       // air tanks
-    ball(g, 120, 200, 62, 58, "#dfe3ea", "#8b93a6", "#ffffff");
-    for (const s of [-1, 1]) { ball(g, 120 + s * 56, 195, 19, 38, "#dfe3ea", "#8b93a6", "#fff"); ball(g, 120 + s * 30, 250, 26, 16, "#c9ced9", "#6d7486", "#fff"); }
-    g.fillStyle = "#3d4558"; g.fillRect(98, 180, 44, 30);
-    ["#ff4d4d", "#4dff88", "#4db8ff"].forEach((col, k) => oval(g, 108 + k * 12, 190, 4, 4, col));
-    oval(g, 120, 157, 56, 12, "#e8702a");
-  } else {
-    ball(g, 120, 196, 62, 62, base, dark, light);
-    ball(g, 72, 222, 30, 36, base, dark, light); ball(g, 168, 222, 30, 36, base, dark, light);
-    oval(g, 120, 190, 30, 42, light); fur(g, 120, 190, 32, 44, light, 260, 11);
-    for (const x of [96, 144]) { ball(g, x, 228, 16, 32, base, dark, light); ball(g, x, 255, 20, 12, light, base, "#fff"); }
-    if (i % 3 !== 2) for (let k = 0; k < 4; k++) for (const s of [-1, 1])
-      line(g, dark, 7, [[120 + s * 62, 170 + k * 18], [120 + s * 48, 170 + k * 18], [120 + s * 36, 182 + k * 18]]);
+    const glass = x.createRadialGradient(hx - 30, hy - 30, 10, hx, hy - 4, 98);
+    glass.addColorStop(0, "rgba(255,255,255,.22)"); glass.addColorStop(.6, "rgba(150,210,255,.03)"); glass.addColorStop(1, "rgba(150,210,255,.35)");
+    oval(x, hx, hy - 4, 96, 88, glass); x.strokeStyle = "#d6ecff"; x.lineWidth = 4; x.stroke();
+    line(x, "rgba(255,255,255,.9)", 7, [[hx - 74, hy - 24], [hx - 62, hy - 70], [hx - 18, hy - 82]]);
+    oval(x, hx, hy + 80, 52, 10, "#e8702a");
   }
-  for (const s of [-1, 1]) {                                              // ears
-    poly(g, base, [[120 + s * 62, 72], [120 + s * 58, 14], [120 + s * 16, 46]]);
-    poly(g, "#f29bab", [[120 + s * 52, 58], [120 + s * 52, 28], [120 + s * 28, 48]]);
-  }
-  ball(g, 120, 96, 68, 57, base, dark, light);
-  if (i % 3 !== 2) for (const k of [-18, 0, 18]) line(g, dark, 7, [[120 + k, 42], [120 + k * .8, 55], [120 + k * .7, 68]]);
-  for (const s of [-1, 1]) { oval(g, 120 + s * 18, 120, 24, 18, light); fur(g, 120 + s * 20, 120, 24, 18, light, 90, 8); }
-  const face = shut => {
-    const [f, x] = canvas(240, 270);
-    x.drawImage(ascii(c, 4), 0, 0);
-    for (const s of [-1, 1]) {                                            // crisp eyes on top
-      const ex = 120 + s * 29, ey = 95;
-      if (shut) { line(x, "#150d10", 4, [[ex - 16, ey], [ex, ey + 9], [ex + 16, ey]]); continue; }
-      oval(x, ex, ey, 18, 16, "#150d10"); oval(x, ex, ey, 15, 13.5, eye); oval(x, ex, ey, 6, 12.5, "#08060a");
-      oval(x, ex - 5, ey - 5, 4, 4, "#fff"); oval(x, ex + 6, ey + 6, 2, 2, "#fff");
-    }
-    poly(x, "#e8647f", [[111, 111], [129, 111], [120, 121]]);
-    for (const s of [-1, 1]) {
-      line(x, "#3a1d22", 2.2, [[120, 121], [120 + s * 4, 134], [120 + s * 14, 127]]);
-      for (let k = -1; k <= 1; k++) line(x, "rgba(255,255,255,.9)", 1.3, [[120 + s * 24, 121 + k * 6], [120 + s * 60, 112 + k * 9], [120 + s * 100, 116 + k * 15]]);
-    }
-    if (suit) {                                                           // glass helmet
-      const glass = x.createRadialGradient(90, 60, 10, 120, 92, 96);
-      glass.addColorStop(0, "rgba(255,255,255,.3)"); glass.addColorStop(.5, "rgba(150,210,255,.04)"); glass.addColorStop(1, "rgba(150,210,255,.3)");
-      oval(x, 120, 90, 96, 84, glass); x.strokeStyle = "#cfe9ff"; x.lineWidth = 4; x.stroke();
-      line(x, "rgba(255,255,255,.85)", 7, [[46, 72], [58, 28], [104, 14]]);
-      line(x, "#cfd6e4", 3, [[180, 30], [190, 14], [204, 8]]); oval(x, 206, 8, 7, 7, "#ff5a4d");
-    }
-    return f;
-  };
-  const [t, tg] = canvas(120, 170);                                       // tail, swung separately
-  if (!suit) {
-    for (let k = 0; k < 70; k++) { const u = k / 69; ball(tg, 14 + Math.sin(u * 2.2) * 82, 155 - u * 135, 13 - u * 3, 13 - u * 3, k % 16 < 5 ? dark : base, dark, light); }
-  }
-  return { open: face(false), shut: face(true), tail: suit ? null : ascii(t, 4), w: 240, h: 270 };
+  return f;
+}
+function kitten(i, suit) {
+  const coat = COATS[i % COATS.length], keep = seed, make = (pose, n, shut) => { seed = 100 + i * 31; return catFrame(coat, pose, n, suit, shut); };
+  const sprite = { sit: [make("sit", 0), make("sit", 1)], blink: make("sit", 0, true), walk: [0, 1, 2, 3].map(n => make("walk", n)),
+    sleep: [make("sleep", 0), make("sleep", 1)], play: [0, 1, 2].map(n => make("play", n)) };
+  seed = keep + i;
+  return sprite;
 }
 
 // ---------- little blue people ----------
@@ -160,48 +223,75 @@ function music(id, label) {
   document.body.appendChild(box);
 }
 
-// ---------- the scene ----------
-// opts: paint(g,W,H) the landscape, text for its letters, who(i) returns a sprite, title, say
+// ---------- the scene: everyone roams, naps and plays ----------
+// opts: scene(W,H) for the ray tracer, extra(g,W,H) for 2D details, text, who(i), title, say
 function world(opts) {
   const cv = document.getElementById("c"), g = cv.getContext("2d");
-  let W, H, back, folk, stars;
+  let W, H, back, folk = [], stars;
+  const top = () => H * .66, bottom = () => H * .96;
+  function decide(f, t) {
+    const roll = R();
+    if (f.person) f.state = roll < .6 ? "walk" : "sit";
+    else f.state = f.state === "walk" ? (roll < .34 ? "sit" : roll < .67 ? "sleep" : "play") : "walk";
+    f.until = t + (f.state === "sleep" ? R(12, 7) : f.state === "play" ? R(8, 5) : R(6, 3));
+    f.tx = R(W * .92, W * .08); f.ty = R(bottom(), top());
+  }
   function build() {
     seed = 11; W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 2);
     cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
-    const [src, s] = canvas(W, H); opts.paint(s, W, H);
-    back = ascii(src, W < 600 ? 5 : 7, opts.text);
-    stars = Array.from({ length: 90 }, () => [R(W), R(H * .45), R(TAU)]);
+    const cw = W < 600 ? 4 : 6, [src, s] = canvas(W, H);
+    s.drawImage(RT.render(opts.scene(W, H), Math.min(640, Math.ceil(W / cw * 2)), Math.round(Math.min(640, Math.ceil(W / cw * 2)) * H / W)), 0, 0, W, H);
+    if (opts.extra) opts.extra(s, W, H);
+    back = ascii(src, cw, opts.text);
+    stars = Array.from({ length: 70 }, () => [R(W), R(H * .4), R(TAU)]);
     folk = [];
-    if (opts.who) {
-      const cols = W < 600 ? 3 : Math.min(7, W / 180 | 0), rows = opts.rows || [.54, .72, .93];
-      rows.forEach((row, j) => {
-        for (let i = 0; i < cols; i++) {
-          const k = j * cols + i, scale = Math.min(W / cols / 215, H / 1000) * (.75 + j * .22) * (opts.size || 1);
-          folk.push({ k, sprite: opts.who(k), scale, x: (i + .5 + (j % 2 ? .18 : -.12)) * W / cols, y: H * row + R(8, -8), p: R(TAU), said: -9 });
-        }
-      });
+    if (!opts.who) return;
+    const n = W < 600 ? 7 : Math.min(13, W / 100 | 0), first = ["walk", "sleep", "play", "sit"], t = performance.now() / 1000;
+    for (let i = 0; i < n; i++) {
+      const sprite = opts.who(i), f = { k: i, sprite, person: !!sprite.open, said: -9, p: R(TAU), dir: R() < .5 ? -1 : 1,
+        x: W * (.1 + (i * .618 % 1) * .8), y: top() + (bottom() - top()) * (i * .37 % 1), state: f0(i) };
+      f.until = t + R(9, 3); f.tx = R(W * .92, W * .08); f.ty = R(bottom(), top());
+      folk.push(f);
     }
+    function f0(i) { return first[i % 4]; }
   }
+  const size = f => Math.min(.78, Math.max(.36, Math.min(W / 1100, H / 900) + .12)) * (.62 + .55 * (f.y - top()) / (bottom() - top()));
   cv.addEventListener("click", e => {
-    const f = [...folk].reverse().find(f => Math.abs(e.clientX - f.x) < 80 * f.scale && e.clientY < f.y && e.clientY > f.y - 260 * f.scale);
-    if (f) { f.said = performance.now() / 1000; meow(f.k + (opts.voice || 0)); }
+    const f = [...folk].sort((a, b) => b.y - a.y).find(f => Math.abs(e.clientX - f.x) < 110 * size(f) && e.clientY < f.y + 8 && e.clientY > f.y - 230 * size(f));
+    if (!f) return;
+    const t = performance.now() / 1000;
+    f.said = t; meow(f.k + (opts.voice || 0));
+    if (f.state === "sleep") { f.state = "sit"; f.until = t + 4; }      // you woke them up
   });
+  let last = 0;
   function frame(now) {
-    const t = now / 1000;
+    const t = now / 1000, dt = Math.min(.05, t - last); last = t;
     g.drawImage(back, 0, 0, W, H);
     g.fillStyle = "#fff"; g.font = "12px monospace"; g.textAlign = "left";
     for (const [x, y, p] of stars) { g.globalAlpha = Math.max(0, Math.sin(t * 1.5 + p)); g.fillText("+", x, y); }
     g.globalAlpha = 1;
-    for (const f of folk) {
-      const s = f.sprite, w = s.w * f.scale, h = s.h * f.scale, y = f.y + Math.sin(t * 2 + f.p) * 2.5;
-      oval(g, f.x, f.y - h * .03, w * .34, h * .045, "rgba(0,0,0,.45)");
-      if (s.tail) {
-        g.save(); g.translate(f.x + w * .22, y - h * .13); g.rotate(Math.sin(t * 1.7 + f.p) * .22);
-        g.drawImage(s.tail, -14 * f.scale, -155 * f.scale, 120 * f.scale, 170 * f.scale); g.restore();
+    for (const f of [...folk].sort((a, b) => a.y - b.y)) {
+      if (t > f.until) decide(f, t);
+      const k = size(f);
+      if (f.state === "walk") {
+        const dx = f.tx - f.x, dy = f.ty - f.y, far = Math.hypot(dx, dy), step = 75 * k * dt;
+        if (far < 4) decide(f, t);
+        else { f.x += dx / far * step; f.y += dy / far * step; if (Math.abs(dx) > 3) f.dir = dx > 0 ? 1 : -1; }
       }
-      g.drawImage((t + f.p) % 3.7 < .16 ? s.shut : s.open, f.x - w / 2, y - h, w, h);
-      if (t - f.said < 1.5) { g.font = "bold 15px Courier New, monospace"; g.textAlign = "center"; g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 3;
-        const word = ["meow!", "mew?", "mrrrow~", "prrrp!", "miaou!"][f.k % 5]; g.strokeText(word, f.x, y - h); g.fillText(word, f.x, y - h); }
+      let img, lift = 0;
+      if (f.person) { img = (t + f.p) % 3.7 < .16 ? f.sprite.shut : f.sprite.open; lift = f.state === "walk" ? Math.abs(Math.sin(t * 7 + f.p)) * 16 * k : Math.sin(t * 2 + f.p) * 2; }
+      else if (f.state === "walk") img = f.sprite.walk[Math.floor(t * 7 + f.p) % 4];
+      else if (f.state === "sleep") img = f.sprite.sleep[Math.floor(t * .9 + f.p) % 2];
+      else if (f.state === "play") { img = f.sprite.play[[0, 1, 2, 0, 1, 2, 0, 0][Math.floor(t * 6 + f.p) % 8]]; lift = Math.floor(t + f.p) % 4 === 0 ? Math.abs(Math.sin(t * 9)) * 24 * k : 0; }
+      else img = (t + f.p) % 3.4 < .18 ? f.sprite.blink : f.sprite.sit[Math.floor(t * 1.4 + f.p) % 2];
+      const w = img.width * k, h = img.height * k;
+      oval(g, f.x, f.y, w * .3, h * .05, "rgba(0,0,0,.4)");
+      g.save(); g.translate(f.x, f.y - lift); g.scale(f.person ? 1 : f.dir, 1); g.drawImage(img, -w / 2, -h * .945, w, h); g.restore();
+      g.font = "bold 15px Courier New, monospace"; g.textAlign = "center"; g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 3;
+      const say = (word, x, y) => { g.strokeText(word, x, y); g.fillText(word, x, y); };
+      if (f.state === "sleep" && !f.person) for (let z = 0; z < 3; z++) { const u = (t * .45 + z / 3 + f.p) % 1; g.globalAlpha = 1 - u; say("z", f.x + f.dir * (40 + u * 40) * k, f.y - (110 + u * 90) * k); }
+      g.globalAlpha = 1;
+      if (t - f.said < 1.5) say(["meow!", "mew?", "mrrrow~", "prrrp!", "miaou!"][f.k % 5], f.x, f.y - h * .9);
     }
     g.textAlign = "center"; g.fillStyle = "#fff"; g.shadowColor = "#000"; g.shadowBlur = 8;
     g.font = `italic ${Math.min(26, W / 17)}px Georgia, serif`; g.fillText(opts.title, W / 2, 68, W - 30);
@@ -211,22 +301,4 @@ function world(opts) {
   }
   addEventListener("resize", () => { if (Math.abs(innerWidth - W) > 20 || Math.abs(innerHeight - H) > 120) build(); });
   build(); requestAnimationFrame(frame);
-}
-
-// ---------- landscape helpers ----------
-function sky(g, W, H, stops) { const s = g.createLinearGradient(0, 0, 0, H); stops.forEach(([a, c]) => s.addColorStop(a, c)); g.fillStyle = s; g.fillRect(0, 0, W, H); }
-function ridge(g, W, H, base, amp, col) {
-  let pts = [base, base - amp, base - amp * .2, base - amp * .7, base];
-  for (let k = 0, r = amp * .5; k < 5; k++, r *= .55) pts = pts.flatMap((p, i) => i < pts.length - 1 ? [p, (p + pts[i + 1]) / 2 + R(r, -r) / 2] : [p]);
-  poly(g, col, [[0, H], ...pts.map((p, i) => [i / (pts.length - 1) * W, p * H]), [W, H]]);
-}
-function globe(g, x, y, r, stops) {
-  const s = g.createRadialGradient(x - r * .4, y - r * .4, r * .1, x, y, r);
-  stops.forEach(([a, c]) => s.addColorStop(a, c)); oval(g, x, y, r, r, s);
-}
-function craters(g, W, H, from, n, dark, light) {
-  for (let i = 0; i < n; i++) {
-    const d = R(), y = H * (from + d * (1 - from)), r = 3 + d * d * W * .05 * R(1, .2), x = R(W);
-    oval(g, x, y, r, r * .36, light); oval(g, x, y + r * .08, r * .82, r * .25, dark);
-  }
 }

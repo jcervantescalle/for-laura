@@ -14,32 +14,24 @@ a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;ba
 <body>
 <a href="index.html">Back to the meadow</a>
 <canvas id="c" role="img" aria-label="The bright surface of the moon"></canvas>
+<script src="rt.js"></script>
 <script src="planet.js"></script>
 <script>
 world({
   title: "you made it to the moon",
-  paint(g, W, H) {
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    const ex = W * .22, ey = H * .24, r = Math.min(W, H) * .11;                                  // Earth
-    globe(g, ex, ey, r, [[0, "#bfe6ff"], [.5, "#2b7de0"], [1, "#061a45"]]);
-    g.save(); g.beginPath(); g.arc(ex, ey, r, 0, TAU); g.clip();
-    for (let i = 0; i < 9; i++) oval(g, ex + R(r, -r), ey + R(r, -r), R(r * .45, r * .12), R(r * .25, r * .08), pick(["#3fa05a", "#8a9a52"]), R(3));
-    for (let i = 0; i < 16; i++) oval(g, ex + R(r, -r), ey + R(r, -r), R(r * .5, r * .1), R(5, 2), "rgba(255,255,255,.8)", R(.6, -.6));
-    g.restore();
-    ridge(g, W, H, .56, .1, "#b9bcc4"); ridge(g, W, H, .6, .04, "#d6d8de");
-    const s = g.createLinearGradient(0, H * .62, 0, H); s.addColorStop(0, "#f4f4f6"); s.addColorStop(1, "#8d9099");
-    g.fillStyle = s; g.fillRect(0, H * .61, W, H);
-    craters(g, W, H, .63, 90, "#7b7e88", "#ffffff");
-    for (let i = 0; i < 1500; i++) { const d = R(); oval(g, R(W), H * (.62 + d * .38), 1 + d * 3, 1 + d * 2, pick(["#ffffff", "#8f929c", "#c9cbd2"])); }
-    const x = W * .7, y = H * .68, u = Math.min(W, H) / 700;                                     // lander and flag
+  scene: (W, H) => ({ horizon: .56, sun: [.7, .55, -.45], craters: true, sky: [[0, 0, 0], [0, 0, 0], [6, 6, 12], [0, 0, 0]],
+    hills: [{ h: .08, col: [185, 188, 196], seed: 4 }, { h: .035, col: [215, 217, 224], seed: 15 }],
+    ground: [[170, 172, 180], [228, 229, 234], [255, 255, 255]],
+    balls: [{ x: .24, y: .26, z: 40, r: .11, sky: true, tex: RT.tex.earth() }] }),
+  extra(g, W, H) {
+    const x = W * .7, y = H * .7, u = Math.min(W, H) / 700;
     for (const k of [-1, 1]) { line(g, "#d9a521", 7 * u, [[x + k * 35 * u, y - 40 * u], [x + k * 60 * u, y - 10 * u], [x + k * 80 * u, y + 25 * u]]); oval(g, x + k * 80 * u, y + 27 * u, 17 * u, 6 * u, "#8a6a10"); }
     poly(g, "#e8b93a", [[x - 55 * u, y - 30 * u], [x + 55 * u, y - 30 * u], [x + 42 * u, y - 85 * u], [x - 42 * u, y - 85 * u]]);
-    globe(g, x, y - 112 * u, 42 * u, [[0, "#fff"], [.6, "#aab0bd"], [1, "#3c414d"]]); oval(g, x, y - 112 * u, 14 * u, 14 * u, "#173a6b");
-    const fx = W * .3, fy = H * .72; g.fillStyle = "#cfd2da"; g.fillRect(fx, fy - 150 * u, 6 * u, 150 * u);
+    ball(g, x, y - 112 * u, 42 * u, 42 * u, "#aab0bd", "#3c414d", "#ffffff"); oval(g, x, y - 112 * u, 14 * u, 14 * u, "#173a6b");
+    const fx = W * .3, fy = H * .76; g.fillStyle = "#cfd2da"; g.fillRect(fx, fy - 150 * u, 6 * u, 150 * u);
     g.fillStyle = "#e0245e"; g.fillRect(fx + 6 * u, fy - 150 * u, 105 * u, 66 * u);
     oval(g, fx + 46 * u, fy - 125 * u, 14 * u, 13 * u, "#fff"); oval(g, fx + 68 * u, fy - 125 * u, 14 * u, 13 * u, "#fff");
     poly(g, "#fff", [[fx + 33 * u, fy - 121 * u], [fx + 81 * u, fy - 121 * u], [fx + 57 * u, fy - 94 * u]]);
-    for (let i = 0; i < 9; i++) oval(g, W * .36 + i * W * .03, H * (.86 - i * .012) + (i % 2) * 12, 9, 5, "#6d707a", -.3);
   },
 });
 music("Bt4D8oA3mxU", "Kung Fu Fighting");

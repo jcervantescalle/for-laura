@@ -14,28 +14,25 @@ a{position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));color:#fff;ba
 <body>
 <a href="index.html">Back to the meadow</a>
 <canvas id="c" role="img" aria-label="Little blue people and their cats on Neptune"></canvas>
+<script src="rt.js"></script>
 <script src="planet.js"></script>
 <script>
 // I love you Laura
 // The whole landscape below is written with these letters:
 world({
-  title: "the little blue people of Neptune", say: "tap someone to hear their cat or them", voice: 40,
+  title: "the little blue people of Neptune", say: "tap someone to say hello", voice: 40,
   text: "I love you Laura  ",
-  paint(g, W, H) {
-    sky(g, W, H, [[0, "#020524"], [.4, "#0b2a78"], [.55, "#3f86e0"], [1, "#04143f"]]);
-    globe(g, W * .78, H * .23, H * .07, [[0, "#fff"], [.5, "#b9cbe6"], [1, "#26324f"]]);          // Triton
-    for (let i = 0; i < 26; i++) oval(g, R(W), H * R(.46, .2), W * R(.16, .04), R(5, 2), "rgba(220,240,255,.35)");
-    ridge(g, W, H, .52, .14, "#77b6f2"); ridge(g, W, H, .57, .08, "#3d78d6"); ridge(g, W, H, .65, .05, "#1d4aa8");
-    craters(g, W, H, .7, 45, "#12327c", "#74b4ee");
-    for (let i = 0; i < 26; i++) { const x = R(W), y = H * R(.66, .58), h = R(H * .09, 18);                    // ice crystals
-      poly(g, "#c9f4ff", [[x - h * .18, y], [x, y - h], [x + h * .05, y]]); poly(g, "#5fa8e8", [[x + h * .05, y], [x, y - h], [x + h * .2, y]]); }
-    for (const [x, y, r] of [[.1, .6, .07], [.47, .57, .05], [.9, .61, .08]]) {                  // igloo homes
-      globe(g, W * x, H * y, H * r, [[0, "#fff"], [.7, "#9fd0ff"], [1, "#2b5caa"]]);
-      g.fillStyle = "#1d4aa8"; g.fillRect(W * x - H * r, H * y, H * r * 2, H * r);
-      oval(g, W * x, H * y, H * r * .28, H * r * .45, "#ffd98a");
-    }
+  scene: (W, H) => ({ horizon: .54, sun: [.6, .65, -.4], craters: true, sky: [[2, 6, 40], [12, 42, 125], [85, 160, 235], [10, 30, 90]],
+    hills: [{ h: .15, col: [120, 185, 245], seed: 2 }, { h: .07, col: [55, 115, 215], seed: 8 }],
+    ground: [[22, 62, 150], [60, 135, 215], [170, 220, 255]],
+    balls: [{ x: .78, y: .23, z: 40, r: .065, sky: true, tex: PLANETS["moon.html"] },
+      ...[[.1, .66, .07], [.47, .61, .045], [.9, .67, .08]].map(([x, y, r]) => ({ x, y, r, on: true, dome: true, shine: .6, tex: RT.tex.snow() }))] }),
+  extra(g, W, H) {
+    for (const [x, y] of [[.1, .66], [.47, .61], [.9, .67]]) oval(g, W * x, H * y - 8, H * .016, H * .028, "#ffd98a");
+    for (let i = 0; i < 22; i++) { const x = R(W), y = H * R(.65, .59), h = R(H * .08, 16);
+      poly(g, "#d5f7ff", [[x - h * .18, y], [x, y - h], [x + h * .05, y]]); poly(g, "#5fa8e8", [[x + h * .05, y], [x, y - h], [x + h * .2, y]]); }
   },
-  who: i => i % 2 ? paintCat(i) : paintBlue(),
+  who: i => i % 2 ? kitten(i) : paintBlue(),
 });
 </script>
 </body>
