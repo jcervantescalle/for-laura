@@ -15,6 +15,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 <script src="rt.js"></script>
 <script src="asciigl.js"></script>
 <script src="travel.js"></script>
+<script src="mountains.js"></script>
 <script>
 // ============================================================
 //   CHANGE THE MESSAGE AT THE BOTTOM HERE (keep the quotes)
@@ -44,7 +45,7 @@ function thread(x, x0, y0, cx, cy, x1, y1, col, w, a = 1) {
 }
 
 const moon = () => [W * .8, H * .13];
-const jupiter = () => behind(W * .18, H * .2, Math.max(22, Math.min(44, W / 20)));
+const jupiter = () => behind(W * .18, H, Math.max(22, Math.min(44, W / 20)));
 
 let farRidge = () => 1e9;
 // a spot in the sky, never lower than just behind the far mountains
@@ -147,18 +148,6 @@ function jet(now) {
   g.restore();
 }
 
-// writes rows of love notes; shade(x, y) gives [colour, opacity] or null to skip
-function write(x, at, from, to, shade) {
-  x.font = "bold 8px Courier New, monospace"; x.textAlign = "left"; x.textBaseline = "top";
-  for (let row = 0, py = from; py < to; py += 8, row++)
-    for (let col = 0, px = 0; px < W; px += 5, col++) {
-      const s = shade(px, py);
-      if (!s) continue;
-      x.fillStyle = s[0]; x.globalAlpha = Math.min(1, s[1]); x.fillText(loveAt(col, row), px, py);
-    }
-  x.globalAlpha = 1; x.textBaseline = "alphabetic";
-}
-
 // ---------- sky and mountains ----------
 function paintBack() {
   const [c, x] = layer(W, H);
@@ -171,44 +160,25 @@ function paintBack() {
   x.fillStyle = halo; x.fillRect(mx - 110, my - 110, 220, 220);
   dot(x, mx, my, 17, "#fff4da");
 
-  const layers = [[.36, .2, "#4b4678", "#c9c4ee"], [.46, .15, "#2d2b55", "#8f8cc4"], [.56, .09, "#171a35", "#535a8a"]];
-  const ridges = layers.map(([base, amp]) => {
-    let pts = [H * (base + R(.04)), H * (base - amp), H * (base - amp * .3), H * (base - amp * .8), H * (base + R(.04))];
-    for (let step = 0, rough = H * amp * .35; step < 6; step++, rough *= .55)
-      pts = pts.flatMap((p, i) => i < pts.length - 1 ? [p, (p + pts[i + 1]) / 2 + R(rough, -rough) / 2] : [p]);
-    return pts;
-  });
-  farRidge = px => ridges[0][Math.max(0, Math.min(ridges[0].length - 1, px / W * (ridges[0].length - 1) | 0))];
+  const peaks = paintMountains(W, H);
+  farRidge = peaks.skyline;
   paintPlanets(x);
   {                                             // Proxima Centauri, a small red star
     const [sx, sy] = proximaStar(), gr = x.createRadialGradient(sx, sy, 1, sx, sy, 24);
     gr.addColorStop(0, "#fff0d8"); gr.addColorStop(.18, "#ff6a3d"); gr.addColorStop(1, "rgba(255,40,20,0)");
     x.fillStyle = gr; x.beginPath(); x.arc(sx, sy, 24, 0, TAU); x.fill();
     for (const [dx, dy] of [[30, 0], [0, 30]]) thread(x, sx - dx, sy - dy, sx, sy, sx + dx, sy + dy, "#ffb08a", 1, .8);
-    x.fillStyle = "#ffcdb8"; x.font = "11px Georgia, serif"; x.textAlign = "center"; x.fillText("Proxima Centauri", sx, sy + 38);
+    x.fillStyle = "#ffcdb8"; x.font = "11px Georgia, serif"; x.textAlign = "center"; x.fillText("Proxima Centauri", sx, sy - 36);
   }
-  layers.forEach(([base, amp, fill, lit], n) => {
-    const pts = ridges[n];
-    const at = px => pts[Math.min(pts.length - 1, px / W * (pts.length - 1) | 0)];
-    x.beginPath(); x.moveTo(0, H);
-    pts.forEach((p, i) => x.lineTo(i / (pts.length - 1) * W, p));
-    x.lineTo(W, H); x.fillStyle = fill; x.fill();
-    write(x, at, 0, H * .62, (px, py) => {      // ridges, snow and shadow, all in love notes
-      const top = at(px), depth = (py - top) / (H * .17);
-      if (depth < 0 || depth > 1.3) return null;
-      const snow = n === 0 && depth < .2 + Math.sin(px * .05) * .1 && top < H * (base - amp * .4);
-      return [snow ? "#ffffff" : lit, snow ? .95 : Math.max(.12, .8 - depth * .6) * R(1.1, .75)];
-    });
-    const mist = x.createLinearGradient(0, H * (base - .03), 0, H * (base + .1));
-    mist.addColorStop(0, "transparent"); mist.addColorStop(1, "rgba(120,110,180,.22)");
-    x.fillStyle = mist; x.fillRect(0, H * (base - .03), W, H * .13);
-  });
+  x.drawImage(peaks.canvas, 0, 0, W, H);
+  const mist = x.createLinearGradient(0, H * .48, 0, H * .572);  // valley mist, fading into the meadow
+  mist.addColorStop(0, "transparent"); mist.addColorStop(.6, "rgba(105,98,160,.45)"); mist.addColorStop(1, "#14202b");
+  x.fillStyle = mist; x.fillRect(0, H * .48, W, H * .1);
 
   const ground = x.createLinearGradient(0, H * .55, 0, H);
   ground.addColorStop(0, "#14202b"); ground.addColorStop(1, "#010302");
   x.fillStyle = ground; x.fillRect(0, H * .57, W, H);
-  write(x, null, H * .575, H, (px, py) => [`hsl(${140 + Math.sin(px * .02) * 30},45%,45%)`, .55 - (py / H - .575) * .8]);
-  for (let i = 0; i < W * 4; i++) {             // grass and distant blossoms
+  for (let i = 0; i < W * 6; i++) {             // grass and distant blossoms
     const d = R(), py = H * (.57 + d * .43), px = R(W), len = 4 + d * d * 45;
     thread(x, px, py, px + R(5, -5), py - len * .6, px + R(14, -14), py - len,
       `hsl(${R(160, 90)},45%,${R(34, 12)}%)`, .4 + d, .75);
@@ -240,9 +210,11 @@ function petal(x, a, len, wid, hue, sat, light) {
   x.bezierCurveTo(len * .3, -wid, len * .8, -wid * .9, len, 0);
   x.bezierCurveTo(len * .8, wid * .9, len * .3, wid, 0, 0); x.fill();
   for (let v = -3; v <= 3; v++) thread(x, 0, 0, len * .5, v * wid * .28, len * .92, v * wid * .08, "#fff", .4, .28);
-  const size = Math.max(5, len * .12);          // love notes written along the petal
-  x.clip(); x.font = `bold ${size}px Courier New, monospace`; x.fillStyle = "#fff"; x.globalAlpha = .6;
-  for (let v = -wid, row = R(90) | 0; v < wid; v += size, row++) x.fillText(LOVE.slice(row * 17 % LOVE.length) + LOVE, 1, v + size * .7);
+  x.font = `${Math.max(5, len * .1)}px monospace`; x.fillStyle = "#fff";
+  for (let i = 0; i < len * .9; i++) {       // letter texture
+    const u = R(.9, .15), v = R(.6, -.6) * wid * Math.sin(u * Math.PI);
+    x.globalAlpha = R(.55, .1); x.fillText(pick(GLYPHS), u * len, v);
+  }
   x.restore(); x.globalAlpha = 1;
 }
 function bloom(x, cx, cy, s, kind) {

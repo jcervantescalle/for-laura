@@ -1,6 +1,6 @@
 // GPU shaders: an optional scene shader, then an ASCII shader. I love you Laura
 "use strict";
-function AsciiGL(canvas) {
+function AsciiGL(canvas, plain) {          // plain: symbols by brightness instead of love notes
   const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true });
   if (!gl) return null;
   const VS = "attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }";
@@ -14,13 +14,14 @@ function AsciiGL(canvas) {
     gl.linkProgram(pr); return pr;
   };
   const ascii = program(`precision mediump float;
-    uniform sampler2D scene, atlas; uniform vec2 grid, size; uniform float count, lines;
+    uniform sampler2D scene, atlas; uniform vec2 grid, size; uniform float count, lines, plain;
     void main(){
       vec2 cell = gl_FragCoord.xy / size * grid;
       vec3 c = texture2D(scene, (floor(cell) + .5) / grid).rgb;
       float lum = dot(c, vec3(.3,.59,.11));
       float row = grid.y - 1. - floor(cell.y);
-      float n = mod(floor(cell.x) + row * 23. + .5, count); n = floor(n);
+      float n = floor(mod(floor(cell.x) + row * 23. + .5, count));
+      if (plain > .5) n = floor(clamp(pow(lum, .8) * 17., 0., 15.));
       vec2 at = vec2(mod(n, 32.), floor((n + .5) / 32.));
       float m = texture2D(atlas, vec2((at.x + fract(cell.x)) / 32., 1. - (at.y + 1. - fract(cell.y)) / lines)).r;
       vec3 back = c * mix(.55, .92, lum), front = min(c * (1.45 - .2 * lum) + .09 + .25 * max(lum - .75, 0.), 1.);
@@ -34,12 +35,12 @@ function AsciiGL(canvas) {
     return t;
   };
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  const lines = Math.ceil(LOVE.length / 32), letters = document.createElement("canvas");
+  const text = plain ? " .:-=+*coaxkO#@" : LOVE, lines = Math.ceil(text.length / 32), letters = document.createElement("canvas");
   letters.width = 32 * 24; letters.height = lines * 36;
   const lg = letters.getContext("2d");
   lg.fillStyle = "#000"; lg.fillRect(0, 0, letters.width, letters.height);
   lg.fillStyle = "#fff"; lg.font = "bold 34px Courier New, monospace"; lg.textAlign = "center"; lg.textBaseline = "middle";
-  [...LOVE].forEach((ch, i) => lg.fillText(ch, (i % 32) * 24 + 12, (i / 32 | 0) * 36 + 19));
+  [...text].forEach((ch, i) => lg.fillText(ch, (i % 32) * 24 + 12, (i / 32 | 0) * 36 + 19));
   const atlas = texture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
   const source = texture(), fbo = gl.createFramebuffer();
   let grid = [1, 1], scene = null;
@@ -56,7 +57,7 @@ function AsciiGL(canvas) {
     gl.uniform1i(gl.getUniformLocation(ascii, "scene"), 0); gl.uniform1i(gl.getUniformLocation(ascii, "atlas"), 1);
     gl.uniform2f(gl.getUniformLocation(ascii, "grid"), grid[0], grid[1]);
     gl.uniform2f(gl.getUniformLocation(ascii, "size"), canvas.width, canvas.height);
-    gl.uniform1f(gl.getUniformLocation(ascii, "count"), LOVE.length); gl.uniform1f(gl.getUniformLocation(ascii, "lines"), lines);
+    gl.uniform1f(gl.getUniformLocation(ascii, "count"), text.length); gl.uniform1f(gl.getUniformLocation(ascii, "plain"), plain ? 1 : 0); gl.uniform1f(gl.getUniformLocation(ascii, "lines"), lines);
     run(ascii);
   };
   return {

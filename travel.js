@@ -13,7 +13,7 @@ function travel(kind, dest) {
   const small = document.createElement("canvas"); small.width = cols; small.height = rows;
   const s = small.getContext("2d");
   const screen = document.createElement("canvas"); screen.width = cv.width; screen.height = cv.height;
-  const gpu = typeof AsciiGL === "function" ? AsciiGL(screen) : null;
+  const gpu = typeof AsciiGL === "function" ? AsciiGL(screen, ["flower", "butterfly", "bird"].includes(kind)) : null;
   if (gpu) gpu.size(cols, rows);
   const U = Math.min(W / 260, H / 560), rand = (a, b = 0) => b + Math.random() * (a - b), clamp = x => Math.max(0, Math.min(1, x));
   const oval = (x, y, rx, ry, c, rot = 0) => { s.fillStyle = c; s.beginPath(); s.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rot, 0, 7); s.fill(); };
