@@ -23,7 +23,7 @@ world({
   scene: (W, H) => ({ horizon: .55, sun: [-.6, .7, -.35], sky: [[10, 6, 36], [62, 28, 102], [235, 120, 160], [70, 30, 90]],
     hills: [{ h: .14, col: [112, 66, 140], seed: 3 }, { h: .07, col: [64, 40, 100], seed: 9 }],
     ground: [[35, 85, 80], [60, 150, 100], [130, 200, 120]],
-    balls: [{ x: .2, y: .24, z: 40, r: .085, sky: true, tex: PLANETS["cats.html"] },
+    balls: [{ x: .2, y: .24, z: 40, r: .085, sky: true, air: AIR["cats.html"], tex: PLANETS["cats.html"] },
       { x: .09, y: .68, on: true, r: .045, tex: RT.tex.yarn([255, 90, 130]) },
       { x: .9, y: .64, on: true, r: .055, tex: RT.tex.yarn([70, 180, 255]) },
       { x: .55, y: .61, on: true, r: .028, tex: RT.tex.yarn([255, 205, 50]) }] }),

@@ -14,7 +14,7 @@ function AsciiGL(canvas, plain) {          // plain: symbols by brightness inste
     gl.linkProgram(pr); return pr;
   };
   const ascii = program(`precision mediump float;
-    uniform sampler2D scene, atlas; uniform vec2 grid, size; uniform float count, lines, plain;
+    uniform sampler2D scene, atlas; uniform vec2 grid, size; uniform float count, lines, plain, detail;
     void main(){
       vec2 cell = gl_FragCoord.xy / size * grid;
       vec3 c = texture2D(scene, (floor(cell) + .5) / grid).rgb;
@@ -24,7 +24,8 @@ function AsciiGL(canvas, plain) {          // plain: symbols by brightness inste
       if (plain > .5) n = floor(clamp(pow(lum, .8) * 17., 0., 15.));
       vec2 at = vec2(mod(n, 32.), floor((n + .5) / 32.));
       float m = texture2D(atlas, vec2((at.x + fract(cell.x)) / 32., 1. - (at.y + 1. - fract(cell.y)) / lines)).r;
-      vec3 back = c * mix(.55, .92, lum), front = min(c * (1.45 - .2 * lum) + .09 + .25 * max(lum - .75, 0.), 1.);
+      if (detail > 1.5) { c = texture2D(scene, gl_FragCoord.xy / size).rgb; lum = dot(c, vec3(.3,.59,.11)); }   // smooth outlines, letters on top
+      vec3 back = c * mix(detail > 1.5 ? .66 : .55, .92, lum), front = min(c * (1.45 - .2 * lum) + .09 + .25 * max(lum - .75, 0.), 1.);
       gl_FragColor = vec4(lum < .025 ? vec3(0.) : mix(back, front, m), 1.);
     }`);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -43,7 +44,7 @@ function AsciiGL(canvas, plain) {          // plain: symbols by brightness inste
   [...text].forEach((ch, i) => lg.fillText(ch, (i % 32) * 24 + 12, (i / 32 | 0) * 36 + 19));
   const atlas = texture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
   const source = texture(), fbo = gl.createFramebuffer();
-  let grid = [1, 1], scene = null;
+  let grid = [1, 1], fine = 1, scene = null;
   const run = pr => {
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     const p = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
@@ -57,28 +58,29 @@ function AsciiGL(canvas, plain) {          // plain: symbols by brightness inste
     gl.uniform1i(gl.getUniformLocation(ascii, "scene"), 0); gl.uniform1i(gl.getUniformLocation(ascii, "atlas"), 1);
     gl.uniform2f(gl.getUniformLocation(ascii, "grid"), grid[0], grid[1]);
     gl.uniform2f(gl.getUniformLocation(ascii, "size"), canvas.width, canvas.height);
+    gl.uniform1f(gl.getUniformLocation(ascii, "detail"), fine);
     gl.uniform1f(gl.getUniformLocation(ascii, "count"), text.length); gl.uniform1f(gl.getUniformLocation(ascii, "plain"), plain ? 1 : 0); gl.uniform1f(gl.getUniformLocation(ascii, "lines"), lines);
     run(ascii);
   };
   return {
-    size(cols, rows) {
-      grid = [cols, rows];
+    size(cols, rows, detail = 1) {                           // detail: picture pixels per letter
+      grid = [cols, rows]; fine = detail;
       gl.bindTexture(gl.TEXTURE_2D, source);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols * detail, rows * detail, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     },
-    draw(img) {                                              // a 2D canvas, cols x rows
+    draw(img) {                                              // a 2D canvas
       gl.bindTexture(gl.TEXTURE_2D, source);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       toScreen();
     },
     shader(fs) { scene = program(fs); },
-    render(time) {                                           // the scene shader, one pixel per character
+    render(time) {                                           // the scene shader
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, source, 0);
-      gl.viewport(0, 0, grid[0], grid[1]);
+      gl.viewport(0, 0, grid[0] * fine, grid[1] * fine);
       gl.useProgram(scene);
       gl.uniform1f(gl.getUniformLocation(scene, "time"), time);
-      gl.uniform2f(gl.getUniformLocation(scene, "res"), grid[0], grid[1]);
+      gl.uniform2f(gl.getUniformLocation(scene, "res"), grid[0] * fine, grid[1] * fine);
       gl.uniform1f(gl.getUniformLocation(scene, "aspect"), canvas.width / canvas.height);
       run(scene); toScreen();
     },

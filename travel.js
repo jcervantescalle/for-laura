@@ -9,18 +9,19 @@ function travel(kind, dest) {
   const W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
   cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
   document.body.appendChild(cv);
-  const cell = Math.max(5, Math.sqrt(W * H / 15000)), cols = Math.ceil(W / cell), rows = Math.ceil(H / (cell * 1.4));
-  const small = document.createElement("canvas"); small.width = cols; small.height = rows;
+  const flowers = ["flower", "butterfly", "bird"].includes(kind), fine = flowers ? 1 : 3;   // the flower trips keep their original look
+  const cell = flowers ? Math.max(5, Math.sqrt(W * H / 15000)) : Math.max(4.5, Math.sqrt(W * H / 26000)), cols = Math.ceil(W / cell), rows = Math.ceil(H / (cell * 1.4));
+  const small = document.createElement("canvas"); small.width = cols * fine; small.height = rows * fine;
   const s = small.getContext("2d");
   const screen = document.createElement("canvas"); screen.width = cv.width; screen.height = cv.height;
-  const gpu = typeof AsciiGL === "function" ? AsciiGL(screen, ["flower", "butterfly", "bird"].includes(kind)) : null;
-  if (gpu) gpu.size(cols, rows);
+  const gpu = typeof AsciiGL === "function" ? AsciiGL(screen, flowers) : null;
+  if (gpu) gpu.size(cols, rows, fine);
   const U = Math.min(W / 260, H / 560), rand = (a, b = 0) => b + Math.random() * (a - b), clamp = x => Math.max(0, Math.min(1, x));
   const oval = (x, y, rx, ry, c, rot = 0) => { s.fillStyle = c; s.beginPath(); s.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rot, 0, 7); s.fill(); };
   const poly = (c, p) => { s.fillStyle = c; s.beginPath(); p.forEach((q, i) => i ? s.lineTo(...q) : s.moveTo(...q)); s.fill(); };
   const stars = Array.from({ length: 130 }, () => [rand(W), rand(H), rand(1.6, .4)]);
   const smoke = [];
-  const world = dest && PLANETS[dest] ? RT.planet(Math.min(230, Math.max(W, H) * .3), PLANETS[dest], 0, AIR[dest]) : null;
+  const world = kind === "moon" ? MOON.sphere() : dest && PLANETS[dest] ? RT.planet(Math.min(230, Math.max(W, H) * .3), PLANETS[dest], 0, AIR[dest]) : null;
 
   const box = (c, x, y, w, h) => { s.fillStyle = c; s.fillRect(x, y, w, h); };
   const shade = (x, w, a, b, c) => { const gr = s.createLinearGradient(x - w / 2, 0, x + w / 2, 0); gr.addColorStop(0, b); gr.addColorStop(.35, a); gr.addColorStop(1, c); return gr; };
@@ -134,7 +135,7 @@ function travel(kind, dest) {
     s.strokeStyle = "#dfe6ff";
     for (const p of stars) {
       p[1] += p[2] * speed; if (p[1] > H) { p[1] -= H; p[0] = rand(W); }
-      s.lineWidth = p[2] * cell * .7; s.beginPath(); s.moveTo(p[0], p[1]); s.lineTo(p[0], p[1] - Math.max(cell * .7, p[2] * speed * 2.5)); s.stroke();
+      s.lineWidth = p[2] * cell * .35; s.beginPath(); s.moveTo(p[0], p[1]); s.lineTo(p[0], p[1] - Math.max(cell * .35, p[2] * speed * 2.5)); s.stroke();
     }
   }
   function launch(t) {                                      // the space shuttle
@@ -212,6 +213,18 @@ function travel(kind, dest) {
     glow(cx, cy, (30 + k * k * 420) * U, "255,70,30", .95); glow(cx, cy, (12 + k * k * 170) * U, "255,225,160", 1);
     return { text: "to Proxima Centauri...", labels };
   }
+  function toMoon(t) {                                      // the real moon swells until it fills the view
+    const k = clamp(t / 3), e = k * k * (3 - 2 * k), cx = W * (.8 - .3 * e), cy = H * (.13 + .37 * e), r = 22 + Math.pow(k, 2.6) * Math.hypot(W, H) * .6;
+    box(`rgba(0,0,6,${t < .4 ? .25 : 1})`, 0, 0, W, H);
+    s.lineCap = "round";
+    for (let i = 0; i < 150; i++) {                        // stars rushing past
+      const a = i * 2.39996, d = ((i * 37 % 101) / 101 + k * 1.4) % 1, far = Math.max(W, H) * .8, from = Math.max(0, d - .012 - k * .05 * d);
+      s.strokeStyle = `rgba(225,232,255,${d})`; s.lineWidth = .8 + d * 1.6;
+      s.beginPath(); s.moveTo(W / 2 + Math.cos(a) * from * far, H / 2 + Math.sin(a) * from * far); s.lineTo(W / 2 + Math.cos(a) * d * far, H / 2 + Math.sin(a) * d * far); s.stroke();
+    }
+    s.imageSmoothingQuality = "high"; s.drawImage(world, cx - r, cy - r, r * 2, r * 2);
+    return { text: "flying to the moon...", labels: [] };
+  }
   function butterfly(x, y, size, hue, flap) {
     for (const k of [-1, 1]) { oval(x + k * size * flap * .6, y - size * .25, size * flap * .65, size * .45, `hsl(${hue},95%,62%)`, k * -.5);
       oval(x + k * size * flap * .4, y + size * .35, size * flap * .4, size * .32, `hsl(${hue + 30},95%,70%)`, k * .5); }
@@ -240,7 +253,7 @@ function travel(kind, dest) {
     }
   }
 
-  const length = kind === "rocket" ? 8.1 : kind === "proxima" ? 12.2 : 2.4, start = performance.now();
+  const length = kind === "rocket" ? 8.1 : kind === "proxima" ? 12.2 : kind === "moon" ? 3.1 : 2.4, start = performance.now();
   const long = length > 3;
   if (typeof whoosh === "function") {
     if (kind === "rocket") setTimeout(whoosh, 900);
@@ -252,10 +265,10 @@ function travel(kind, dest) {
   function frame(now) {
     if (!cv.isConnected) return;
     const t = (now - start) / 1000;
-    s.setTransform(cols / W, 0, 0, rows / H, 0, 0);
-    const info = kind === "rocket" ? launch(t) : kind === "proxima" ? proxima(t) : (dive(t, clamp(t / length)), null);
+    s.setTransform(cols * fine / W, 0, 0, rows * fine / H, 0, 0);
+    const info = kind === "rocket" ? launch(t) : kind === "proxima" ? proxima(t) : kind === "moon" ? toMoon(t) : (dive(t, clamp(t / length)), null);
     if (gpu) { gpu.draw(small); g.drawImage(screen, 0, 0, W, H); }
-    else { g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, W, H); }
+    else { g.imageSmoothingEnabled = !flowers; g.drawImage(small, 0, 0, W, H); }
     if (info) {
       for (const l of info.labels) label(...l);
       g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "italic 24px Georgia, serif"; g.shadowColor = "#000"; g.shadowBlur = 8;

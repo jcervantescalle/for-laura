@@ -23,7 +23,7 @@ world({
   scene: (W, H) => ({ horizon: .52, sun: [-.65, .6, -.4], craters: true, sky: [[28, 10, 20], [122, 52, 40], [240, 165, 108], [110, 45, 30]],
     hills: [{ h: .15, col: [165, 74, 46], seed: 5 }, { h: .06, col: [128, 50, 32], seed: 12 }],
     ground: [[105, 38, 22], [180, 80, 42], [225, 135, 85]],
-    balls: [{ x: .82, y: .2, z: 60, r: .018, sky: true, tex: RT.tex.earth() },
+    balls: [{ x: .82, y: .2, z: 60, r: .022, sky: true, air: [120, 180, 255], tex: RT.tex.earth() },
       ...[[.18, .63, .13], [.52, .61, .17], [.85, .64, .11]].map(([x, y, r]) => ({ x, y, r: r * Math.min(1, W / H + .25), on: true, dome: true, shine: .8, tex: RT.tex.glass() }))] }),
   extra(g, W, H) {
     g.fillStyle = "#c9ced9"; g.fillRect(W * .27, H * .597, W * .15, 9); g.fillRect(W * .65, H * .6, W * .12, 9);

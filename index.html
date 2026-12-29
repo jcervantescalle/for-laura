@@ -13,6 +13,7 @@ canvas{display:block;width:100vw;height:100vh;height:100dvh}
 <canvas id="c" role="img" aria-label="A moonlit meadow of flowers below mountains, with fireflies, butterflies and hummingbirds"></canvas>
 <script src="love.js"></script>
 <script src="rt.js"></script>
+<script src="moon.js"></script>
 <script src="asciigl.js"></script>
 <script src="travel.js"></script>
 <script src="mountains.js"></script>
@@ -93,36 +94,7 @@ function whoosh() {                            // deep rumble, roar and crackle
   }
 }
 
-// ---------- the trip to the moon, in characters ----------
-let trip = -1, tripTimer;
-function toTheMoon(now) {
-  if (trip < 0) return;
-  const k = (now - trip) / 2600;
-  if (k < 0) return;
-  const e = Math.min(1, k), [mx, my] = moon();
-  const cx = mx + (W / 2 - mx) * e, cy = my + (H / 2 - my) * e, r = 17 + e * e * Math.hypot(W, H) * .65;
-  g.fillStyle = `rgba(0,0,6,${Math.min(1, e * 1.6)})`; g.fillRect(0, 0, W, H);
-  g.font = "bold 14px Courier New, monospace"; g.textAlign = "center";
-  for (let i = 0; i < 150; i++) {                        // stars rushing past
-    const a = i * 2.39996, d = ((i * 37 % 101) / 101 + k * 1.4) % 1;
-    g.fillStyle = `rgba(255,255,255,${d})`;
-    g.fillText(loveAt(i, 0), W / 2 + Math.cos(a) * d * W * .75, H / 2 + Math.sin(a) * d * H * .75);
-  }
-  const step = Math.max(9, r / 26);
-  g.font = `bold ${step * 1.2}px Courier New, monospace`;
-  for (let y = Math.max(-r, -cy - step); y < Math.min(r, H - cy + step); y += step)
-    for (let x = Math.max(-r, -cx - step); x < Math.min(r, W - cx + step); x += step) {
-      const u = x / r, v = y / r, q = u * u + v * v;
-      if (q > 1) continue;
-      const pit = Math.sin(u * 11 + 2) * Math.sin(v * 9 + u * 4) > .55;
-      const light = Math.round((pit ? 165 : 250) - q * 70);
-      g.fillStyle = `rgb(${light},${light},${light - 12})`;
-      g.fillText(loveAt(Math.round(x / step), Math.round(y / step)), cx + x, cy + y);
-    }
-  g.fillStyle = "#fff"; g.font = "italic 24px Georgia, serif"; g.shadowColor = "#000"; g.shadowBlur = 8;
-  g.fillText("flying to the moon...", W / 2, H * .88); g.shadowBlur = 0;
-}
-
+let trip = -1, tripTimer;                      // set while the jet flies by, before the trip to the moon
 function jet(now) {
   if (jetStart < 0) return;
   const k = (now - jetStart) / 3600;
@@ -158,7 +130,9 @@ function paintBack() {
   const mx = W * .8, my = H * .13, halo = x.createRadialGradient(mx, my, 4, mx, my, 110);
   halo.addColorStop(0, "rgba(255,244,214,.8)"); halo.addColorStop(.15, "rgba(200,190,255,.18)"); halo.addColorStop(1, "transparent");
   x.fillStyle = halo; x.fillRect(mx - 110, my - 110, 220, 220);
-  dot(x, mx, my, 17, "#fff4da");
+  x.imageSmoothingQuality = "high"; x.drawImage(MOON.sphere(), mx - 22, my - 22, 44, 44);
+  x.globalCompositeOperation = "lighter"; x.globalAlpha = .55; x.drawImage(MOON.sphere(), mx - 22, my - 22, 44, 44);   // full moonlight
+  x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
 
   const peaks = paintMountains(W, H);
   farRidge = peaks.skyline;
@@ -328,7 +302,6 @@ function frame(now) {
   g.font = `${Math.min(16, W / 25)}px Georgia, serif`;
   g.fillText("tap a flower, a butterfly, the moon or a planet", W / 2, H - 12);
   g.shadowBlur = 0; g.globalAlpha = 1;
-  toTheMoon(now);
   requestAnimationFrame(frame);
 }
 
@@ -363,8 +336,8 @@ cv.addEventListener("click", e => {
   if (!page || trip >= 0 || travelling) return;
   if (page === "moon") {
     jetStart = performance.now(); whoosh();
-    trip = jetStart + 2200;                              // watch the jet, then fly up
-    tripTimer = setTimeout(() => location.href = "moon.html", 5100);
+    trip = jetStart;                                     // watch the jet, then fly up
+    tripTimer = setTimeout(() => travel("moon", "moon.html"), 2200);
   } else if (page === "proxima.html") travel("proxima", page);
   else travel(PLANET_PAGES.includes(page) ? "rocket" : kindAt(e.clientX, e.clientY), page);
 });

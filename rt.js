@@ -114,7 +114,8 @@ const RT = (() => {
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const d = [(px - w / 2) / f, (hy - py) / f, 1];
       let best = d[1] < 0 ? -cam[1] / d[1] : 1e9, ball = null, col;
-      for (const B of balls) { const t = hitSphere(cam, d, B); if (t > 0 && t < best && (!B.dome || cam[1] + d[1] * t > 0)) { best = t; ball = B; } }
+      for (const B of balls) { if (B.on && !B.dome) continue;          // these only cast a shadow; planet.js paints them round
+        const t = hitSphere(cam, d, B); if (t > 0 && t < best && (!B.dome || cam[1] + d[1] * t > 0)) { best = t; ball = B; } }
       if (ball) {
         const P = [cam[0] + d[0] * best, cam[1] + d[1] * best, cam[2] + d[2] * best];
         const n = norm([P[0] - ball.c[0], P[1] - ball.c[1], P[2] - ball.c[2]]), [u, v] = uvOf(n);
@@ -157,9 +158,9 @@ const RT = (() => {
   }
 
   // one lit, UV-mapped planet with an atmosphere, as a sprite
-  function planet(r, texture, spin = 0, air) {
+  function planet(r, texture, spin = 0, air, sun = [-.65, .5, .58]) {
     const pad = air ? 1.14 : 1, n = Math.ceil(r * 2), c = document.createElement("canvas"); c.width = c.height = n;
-    const g = c.getContext("2d"), img = g.createImageData(n, n), L = norm([-.65, .5, .58]);
+    const g = c.getContext("2d"), img = g.createImageData(n, n), L = norm(sun);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const nx = ((x + .5) / r - 1) * pad, ny = (1 - (y + .5) / r) * pad, q = Math.hypot(nx, ny);
       const lit = Math.max(0, (nx * L[0] + ny * L[1]) / (q || 1) * .8 + .35);
